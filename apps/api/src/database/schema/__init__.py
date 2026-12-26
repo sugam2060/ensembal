@@ -4,6 +4,7 @@ from database.schema.assistants import Assistant, AssistantVersion, AssistantVer
 from database.schema.billing import CreditAccount, CreditPurchase, CreditReservation, RateLimit
 from database.schema.documents import Chunk, Document, DocumentVersion
 from database.schema.evals import EvalCase, EvalCaseSource, EvalResult, EvalRun
+from database.schema.mail import EmailMessage
 from database.schema.tenants import (
     AssistantMember,
     Invitation,
@@ -34,6 +35,7 @@ __all__ = [
     "CreditReservation",
     "Document",
     "DocumentVersion",
+    "EmailMessage",
     "EvalCase",
     "EvalCaseSource",
     "EvalResult",

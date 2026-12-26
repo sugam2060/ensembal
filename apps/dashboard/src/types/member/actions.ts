@@ -10,9 +10,9 @@ export const workspaceAccessSchema = memberTargetSchema.extend({
   assistantId: z.uuid(),
   access: accessSchema,
 });
-export const revokeSchema = z.object({ tenantId: z.uuid(), invitationId: z.uuid() });
+export const invitationTargetSchema = z.object({ tenantId: z.uuid(), invitationId: z.uuid() });
 
 export type MemberTarget = z.infer<typeof memberTargetSchema>;
 export type RoleChange = z.infer<typeof roleChangeSchema>;
 export type WorkspaceAccessChange = z.infer<typeof workspaceAccessSchema>;
-export type Revoke = z.infer<typeof revokeSchema>;
+export type InvitationTarget = z.infer<typeof invitationTargetSchema>;

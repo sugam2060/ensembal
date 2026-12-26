@@ -33,6 +33,16 @@ async def revoke_invitation(
     await service.revoke(access, invitation_id)
 
 
+@router.post(
+    "/tenants/{tenant_id}/invitations/{invitation_id}/resend",
+    status_code=status.HTTP_201_CREATED,
+)
+async def resend_invitation(
+    invitation_id: UUID, access: ManagerAccess, service: InvitationServiceDep
+) -> InvitationSummary:
+    return await service.resend(access, invitation_id)
+
+
 @router.post("/invitations/accept")
 async def accept_invitation(
     data: InvitationAccept,

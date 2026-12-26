@@ -5,7 +5,13 @@ from sqlalchemy import func, text
 from sqlmodel import col, select, update
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from database.schema import Assistant, Invitation, InvitationAssistant, Membership
+from database.schema import (
+    Assistant,
+    EmailMessage,
+    Invitation,
+    InvitationAssistant,
+    Membership,
+)
 
 
 async def find_by_token_hash(session: AsyncSession, token_hash: bytes) -> tuple[UUID, UUID] | None:
@@ -21,7 +27,12 @@ async def find_by_token_hash(session: AsyncSession, token_hash: bytes) -> tuple[
 
 async def lock_invitation(session: AsyncSession, invitation_id: UUID) -> Invitation | None:
     """FOR UPDATE: two simultaneous accepts cannot both use it."""
-    query = select(Invitation).where(Invitation.id == invitation_id).with_for_update()
+    query = (
+        select(Invitation)
+        .where(Invitation.id == invitation_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)  # resend has read the row already
+    )
     return (await session.exec(query)).first()
 
 
@@ -53,9 +64,12 @@ async def count_hit(session: AsyncSession, bucket: str) -> int:
     return int(result.scalar_one())
 
 
-async def pending(session: AsyncSession) -> Sequence[Invitation]:
+async def pending(session: AsyncSession) -> Sequence[tuple[Invitation, str | None]]:
+    """Each with how its email is doing; None once that record has been purged."""
     query = (
-        select(Invitation)
+        select(Invitation, col(EmailMessage.status))
+        # Only the id and status: the app may not read an address or a body there.
+        .outerjoin(EmailMessage, col(EmailMessage.id) == col(Invitation.email_id))
         .where(col(Invitation.accepted_at).is_(None), col(Invitation.revoked_at).is_(None))
         .order_by(Invitation.email)
     )

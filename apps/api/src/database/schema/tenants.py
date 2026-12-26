@@ -110,6 +110,9 @@ class Invitation(SQLModel, table=True):
     expires_at: datetime = Field(sa_type=TIMESTAMPTZ)
     accepted_at: datetime | None = timestamp()
     revoked_at: datetime | None = timestamp()
+    email_id: UUID | None = Field(
+        default=None, foreign_key="email_messages.id", ondelete="SET NULL", index=True
+    )
 
 
 class InvitationAssistant(SQLModel, table=True):

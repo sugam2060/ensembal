@@ -19,7 +19,6 @@ x-api: &api
     AUTH_ISSUER: http://localhost:${DASHBOARD_PORT:-3000}
     AUTH_AUDIENCE: http://localhost:${DASHBOARD_PORT:-3000}
     DASHBOARD_URL: http://localhost:${DASHBOARD_PORT:-3000}
-    SMTP_HOST: mail
     DOCS_ENABLED: "true"
 
 services:
@@ -40,6 +39,22 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  # Sends the queued email. Mailpit unless a root .env says otherwise.
+  worker:
+    <<: *api
+    command: python src/worker.py
+    environment:
+      WORKER_DATABASE_URL: postgresql+asyncpg://worker:${WORKER_DB_PASSWORD:-worker}@db:5432/support
+      SMTP_HOST: ${SMTP_HOST:-mail}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-no-reply@support-platform.local}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
       mail:
         condition: service_started
 
@@ -52,7 +67,6 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
       DATABASE_URL: postgresql://dashboard:${DASHBOARD_DB_PASSWORD:-dashboard}@db:5432/support
       API_URL: http://api:8000
-      SMTP_HOST: mail
       # There is no proxy here; Next.js fills this header itself.
       CLIENT_IP_HEADER: x-forwarded-for
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -64,8 +78,6 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-      mail:
-        condition: service_started
 
 volumes:
   dashboard-secrets:

@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     answer_model: str = "claude-sonnet-5-6"
     # The app logs in as a member of app_rw. It owns no tables and cannot bypass RLS.
     database_url: SecretStr | None = None
+    # The worker's own login, a member of app_worker: the queue and the waiting emails.
+    worker_database_url: SecretStr | None = None
     # Migrations only: creates roles, so it needs a superuser.
     migration_database_url: SecretStr | None = None
 
@@ -30,7 +32,7 @@ class Settings(BaseSettings):
     invitations_per_recipient_per_hour: int = Field(default=5, ge=1)
 
     # The defaults are Mailpit from the Compose file.
-    smtp_host: str = "localhost"
+    smtp_host: str = "127.0.0.1"
     smtp_port: int = 1025
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None

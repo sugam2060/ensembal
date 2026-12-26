@@ -6,6 +6,8 @@ from pydantic import BaseModel, EmailStr, Field, model_validator
 
 from auth.schemas import AccountRole, WorkspaceRole
 
+EmailStatus = Literal["queued", "sent", "failed"]
+
 
 class Grant(BaseModel):
     assistant_id: UUID
@@ -31,6 +33,7 @@ class InvitationSummary(BaseModel):
     email: str
     account_role: str
     expires_at: datetime
+    email_status: EmailStatus | None
 
 
 class InvitationAccept(BaseModel):

@@ -41,7 +41,9 @@ def test_every_tenant_table_gets_forced_rls() -> None:
 def test_migrations_create_exactly_the_declared_tables() -> None:
     created = set(re.findall(r"CREATE (?:UNLOGGED )?TABLE (\w+) \(", upgrade_sql()))
 
-    assert created - {"alembic_version"} == set(TABLES)
+    ours = {name for name in created if not name.startswith("procrastinate_")}
+
+    assert ours - {"alembic_version"} == set(TABLES)
 
 
 def test_links_between_tenant_tables_include_the_tenant() -> None:

@@ -5,8 +5,8 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
 import { jwtVerify } from "jose";
-import { Pool } from "pg";
 
+import { pool } from "./db";
 import { sendEmail } from "./email";
 import { safePath } from "./safe-path";
 
@@ -58,7 +58,7 @@ export const auth = betterAuth({
   advanced: {
     ipAddress: { ipAddressHeaders: [process.env.CLIENT_IP_HEADER || "x-forwarded-for"] },
   },
-  database: new Pool({ connectionString: process.env.DATABASE_URL }),
+  database: pool,
   // Browsers never need a JWT; the Next.js server asks for one directly.
   disabledPaths: ["/token"],
   rateLimit: {

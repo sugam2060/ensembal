@@ -21,7 +21,3 @@ class ConflictError(AppError):
 
 class TooManyRequestsError(AppError):
     status_code = 429
-
-
-class DeliveryError(AppError):
-    status_code = 502

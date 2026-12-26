@@ -1,20 +1,16 @@
 import hashlib
-import logging
 import secrets
 from datetime import UTC, datetime, timedelta
-from typing import cast
+from typing import Literal, cast
 from uuid import UUID
 
-from aiosmtplib import SMTPException
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from auth.schemas import MANAGERS, Access, AccountRole, CurrentUser
+from auth.schemas import MANAGERS, Access, AccountRole, CurrentUser, WorkspaceRole
 from core.config import get_settings
-from core.email import Mailer
 from core.errors import (
     ConflictError,
-    DeliveryError,
     ForbiddenError,
     NotFoundError,
     TooManyRequestsError,
@@ -22,9 +18,14 @@ from core.errors import (
 from database.db_engine import set_tenant
 from database.schema import AssistantMember, Invitation, InvitationAssistant, Membership
 from invitations import repository
-from invitations.schemas import InvitationCreate, InvitationSummary, Joined
-
-logger = logging.getLogger(__name__)
+from invitations.schemas import (
+    EmailStatus,
+    Grant,
+    InvitationCreate,
+    InvitationSummary,
+    Joined,
+)
+from mail.service import queue_email
 
 INVALID = "this invitation is not valid"
 
@@ -34,23 +35,27 @@ def hash_token(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
 
 
-def to_summary(row: Invitation) -> InvitationSummary:
+def to_summary(row: Invitation, email_status: str | None) -> InvitationSummary:
     assert row.id is not None
     return InvitationSummary(
-        id=row.id, email=row.email, account_role=row.account_role, expires_at=row.expires_at
+        id=row.id,
+        email=row.email,
+        account_role=row.account_role,
+        expires_at=row.expires_at,
+        email_status=cast(EmailStatus | None, email_status),
     )
 
 
 class InvitationService:
-    def __init__(self, mailer: Mailer) -> None:
-        self.mailer = mailer
-
     async def create(self, access: Access, data: InvitationCreate) -> InvitationSummary:
+        await self._limit(access.session, access.user.id, data.email.lower())
+        return await self._issue(access, data)
+
+    async def _issue(self, access: Access, data: InvitationCreate) -> InvitationSummary:
         if data.account_role == "admin" and access.role != "owner":
             raise ForbiddenError("only the owner can invite an admin")
         session, email = access.session, data.email.lower()
         settings = get_settings()
-        await self._limit(session, access.user.id, email)
 
         pending = await repository.lock_pending(session, email)
         if pending and pending.account_role == "admin" and access.role != "owner":
@@ -64,6 +69,15 @@ class InvitationService:
             raise NotFoundError("workspace not found")
 
         token = secrets.token_urlsafe(32)
+        link = f"{settings.dashboard_url.rstrip('/')}/invite/{token}"
+        # Only queued here: the worker sends it, so nobody waits for the mail server.
+        email_id = await queue_email(
+            session,
+            email,
+            "You have been invited",
+            f"Accept your invitation:\n\n{link}\n\n"
+            f"The link expires in {settings.invitation_ttl_days} days.",
+        )
         invitation = Invitation(
             tenant_id=access.tenant_id,
             email=email,
@@ -71,6 +85,7 @@ class InvitationService:
             token_hash=hash_token(token),
             invited_by=access.user.id,
             expires_at=datetime.now(UTC) + timedelta(days=settings.invitation_ttl_days),
+            email_id=email_id,
         )
         session.add(invitation)
         try:
@@ -86,20 +101,32 @@ class InvitationService:
                     role=grant.role,
                 )
             )
-        await session.commit()  # no transaction is held open while talking to SMTP
+        await session.commit()  # the invitation and its email, or neither
+        return to_summary(invitation, "queued")
 
-        link = f"{settings.dashboard_url.rstrip('/')}/invite/{token}"
-        try:
-            await self.mailer.send(
-                email,
-                "You have been invited",
-                f"Accept your invitation:\n\n{link}\n\n"
-                f"The link expires in {settings.invitation_ttl_days} days.",
-            )
-        except (SMTPException, OSError) as error:
-            logger.warning("invitation email failed: %s", type(error).__name__)
-            raise DeliveryError("the email could not be sent; invite them again") from error
-        return to_summary(invitation)
+    async def resend(self, access: Access, invitation_id: UUID) -> InvitationSummary:
+        """A new link to the same person with the same access. The old link stops working."""
+        session = access.session
+        found = await session.get(Invitation, invitation_id)
+        if found is None:
+            raise NotFoundError("invitation not found")
+        # Counters before the invitation, the order create() locks them in: no deadlock.
+        await self._limit(session, access.user.id, found.email)
+        old = await repository.lock_invitation(session, invitation_id)
+        if old is None or old.accepted_at or old.revoked_at:
+            raise NotFoundError("invitation not found")
+        grants = await repository.grants_of(access.session, invitation_id)
+        return await self._issue(
+            access,
+            InvitationCreate(
+                email=old.email,
+                account_role=cast(Literal["admin", "member"], old.account_role),
+                workspaces=[
+                    Grant(assistant_id=g.assistant_id, role=cast(WorkspaceRole, g.role))
+                    for g in grants
+                ],
+            ),
+        )
 
     async def _limit(self, session: AsyncSession, user_id: str, email: str) -> None:
         """Stops a signed-in user from using invitations to flood an address."""
@@ -113,7 +140,8 @@ class InvitationService:
                 raise TooManyRequestsError("too many invitations; try again later")
 
     async def list_pending(self, access: Access) -> list[InvitationSummary]:
-        return [to_summary(i) for i in await repository.pending(access.session)]
+        rows = await repository.pending(access.session)
+        return [to_summary(invitation, status) for invitation, status in rows]
 
     async def revoke(self, access: Access, invitation_id: UUID) -> None:
         invitation = await repository.lock_invitation(access.session, invitation_id)

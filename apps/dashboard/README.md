@@ -49,7 +49,8 @@ npm run dev
 ```
 
 A database volume created before the `dashboard` login existed needs it once: see
-`infra/postgres/init/02-dashboard-login.sql`. Emails arrive at http://localhost:8025.
+`infra/postgres/init/02-dashboard-login.sql`. Emails are queued in the database and sent by the API's worker
+(`uv run python src/worker.py` in `apps/api`); they arrive at http://localhost:8025.
 
 ## Google sign-in
 

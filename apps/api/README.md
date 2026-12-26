@@ -1,6 +1,6 @@
 # API
 
-FastAPI backend (and, later, the worker). Run these from `apps/api`.
+FastAPI backend and its background worker. Run these from `apps/api`.
 
 Start Postgres first (needs Docker Desktop), from the repository root:
 
@@ -16,6 +16,13 @@ uv sync
 uv run fastapi dev src/main.py
 ```
 
+The worker sends the queued email, so run it in a second terminal. It needs
+`WORKER_DATABASE_URL` in `.env`:
+
+```powershell
+uv run python src/worker.py
+```
+
 ```powershell
 uv run ruff check; uv run ruff format --check; uv run mypy; uv run pytest
 ```
@@ -29,6 +36,9 @@ Print the migration SQL without a database:
 ```powershell
 uv run alembic upgrade head --sql
 ```
+
+A database volume created before the `worker` login existed needs it once: see
+`infra/postgres/init/03-worker-login.sql`.
 
 Copy `.env.example` to `.env` for local settings: database URLs, connection pool sizes, `/docs`.
 

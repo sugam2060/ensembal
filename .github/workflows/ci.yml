@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql+asyncpg://app:app@localhost:5432/support
+      WORKER_DATABASE_URL: postgresql+asyncpg://worker:worker@localhost:5432/support
       MIGRATION_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/support
     defaults:
       run:

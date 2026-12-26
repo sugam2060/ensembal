@@ -37,7 +37,7 @@ export function InviteForm({ tenantId, workspaces, isOwner, onSent }: Props) {
     },
   });
   const invite = useApiMutation((values: InviteValues) => inviteMember(tenantId, values), {
-    success: "Invitation sent",
+    success: "Invitation on its way",
     invalidate: queryKeys.invitations(tenantId),
     onSuccess: onSent,
   });

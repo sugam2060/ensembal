@@ -5,13 +5,14 @@ Needs the Compose database. Skipped without it, except in CI where that must fai
 
 import asyncio
 import os
+import sys
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import make_url, text
+from sqlalchemy import URL, make_url, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from core.config import get_settings
@@ -19,6 +20,11 @@ from database.db_engine import dispose_engine
 
 API = Path(__file__).parents[2]
 TEST_DATABASE = "support_test"
+
+
+def fast(url: URL) -> URL:
+    """Windows tries ::1 first for "localhost" and waits about 2 s on every connection."""
+    return url.set(host="127.0.0.1") if url.host == "localhost" else url
 
 
 async def recreate_database(superuser_url: str) -> None:
@@ -34,8 +40,15 @@ def test_database() -> Iterator[None]:
     settings = get_settings()
     if settings.database_url is None or settings.migration_database_url is None:
         pytest.skip("DATABASE_URL and MIGRATION_DATABASE_URL are not set")
-    app_url = make_url(settings.database_url.get_secret_value())
-    admin_url = make_url(settings.migration_database_url.get_secret_value())
+    app_url = fast(make_url(settings.database_url.get_secret_value()))
+    admin_url = fast(make_url(settings.migration_database_url.get_secret_value()))
+
+    # .env files from before the worker had a login of its own lack its URL.
+    worker_url = (
+        fast(make_url(settings.worker_database_url.get_secret_value()))
+        if settings.worker_database_url
+        else app_url.set(username="worker", password="worker")
+    )
 
     try:
         asyncio.run(recreate_database(admin_url.render_as_string(hide_password=False)))
@@ -45,7 +58,11 @@ def test_database() -> Iterator[None]:
         pytest.skip("Postgres is not running: docker compose -f infra/docker-compose.yml up -d")
 
     with pytest.MonkeyPatch.context() as patch:
-        for name, url in (("DATABASE_URL", app_url), ("MIGRATION_DATABASE_URL", admin_url)):
+        for name, url in (
+            ("DATABASE_URL", app_url),
+            ("WORKER_DATABASE_URL", worker_url),
+            ("MIGRATION_DATABASE_URL", admin_url),
+        ):
             test_url = url.set(database=TEST_DATABASE)
             patch.setenv(name, test_url.render_as_string(hide_password=False))
         # One connection, so a setting that leaked through the pool would be seen.
@@ -58,8 +75,12 @@ def test_database() -> Iterator[None]:
 
 
 @pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
+def anyio_backend() -> tuple[str, dict[str, object]]:
+    # As in worker.py: psycopg cannot use Windows' default event loop.
+    options: dict[str, object] = {}
+    if sys.platform == "win32":
+        options["loop_factory"] = asyncio.SelectorEventLoop
+    return "asyncio", options
 
 
 @pytest.fixture

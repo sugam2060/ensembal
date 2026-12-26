@@ -39,17 +39,14 @@ def set_tenant(session: AsyncSession, tenant_id: UUID) -> None:
     session.info[TENANT_KEY] = tenant_id
 
 
-@lru_cache
-def get_engine() -> AsyncEngine:
-    """The one async engine of this process. Its pool is AsyncAdaptedQueuePool.
+def create_engine(url: str) -> AsyncEngine:
+    """An async engine whose pool is AsyncAdaptedQueuePool.
 
     A returned connection is rolled back, which also discards app.tenant_id.
     """
     settings = get_settings()
-    if settings.database_url is None:
-        raise RuntimeError("DATABASE_URL is not set")
     return create_async_engine(
-        settings.database_url.get_secret_value(),
+        url,
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_timeout=settings.db_pool_timeout,
@@ -57,6 +54,15 @@ def get_engine() -> AsyncEngine:
         pool_pre_ping=settings.db_pool_pre_ping,
         hide_parameters=True,  # no emails, hashes or message content in error logs
     )
+
+
+@lru_cache
+def get_engine() -> AsyncEngine:
+    """The one engine of the API process. The worker has its own login and engine."""
+    url = get_settings().database_url
+    if url is None:
+        raise RuntimeError("DATABASE_URL is not set")
+    return create_engine(url.get_secret_value())
 
 
 @lru_cache

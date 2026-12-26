@@ -67,6 +67,13 @@ Migration 0006 lets the app update `memberships.name`, so a rename reaches the m
 - Documents belong to one workspace. `message_citations` and `eval_case_sources` point at documents without `assistant_id`; the code that writes them must stay inside the workspace.
 - `find_invitation(token_hash)` is the sixth cross-tenant function.
 
+## Email queue (migration 0007)
+
+- `email_messages` has no `tenant_id`, because sign-up and password emails belong to no account. It has no RLS; instead the app role may read only `id` and `status`, and everything else goes through four functions owned by `app_definer`. Reading a body, recording an attempt and purging are granted to `app_worker` alone, which also holds the only grants on the queue tables. The worker logs in as `worker`, separately from the API.
+- `queue_email()` is how both the API and the dashboard send: it stores the message and defers the job in the caller's transaction, so an invitation and its email are saved together or not at all.
+- Procrastinate's tables come from a copy of its schema, so an applied migration never changes. Upgrading the library means adding its SQL upgrade scripts as new migrations. `alembic check` ignores `procrastinate_*`.
+- See [decision 0006](../decisions/0006-email-queue.md).
+
 ## Product choices for you
 
 I picked a default for each.
@@ -78,6 +85,6 @@ I picked a default for each.
 
 ## Not covered here
 
-- Procrastinate creates its own tables. Job payloads carry `tenant_id`, and each job sets it before querying.
+- A job that works on tenant data must carry `tenant_id` and set it before querying. The email jobs hold no tenant data.
 - Better Auth creates its tables in the `auth` schema.
 - Phase 1 runs for one hardcoded tenant and may use only the documents, chunks and versions tables.

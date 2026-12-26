@@ -34,6 +34,7 @@ MATRIX: list[tuple[str, str, object, tuple[int, ...]]] = [
     ("POST", T + "/invitations", NEW_INVITE, (201, 201, 403, 403, 403, 404)),
     ("GET", T + "/invitations", None, (200, 200, 403, 403, 403, 404)),
     ("DELETE", T + "/invitations/{invitation_id}", None, (204, 204, 403, 403, 403, 404)),
+    ("POST", T + "/invitations/{invitation_id}/resend", None, (201, 201, 403, 403, 403, 404)),
 ]
 # Routes any signed-in user may call; they are covered in test_accounts.py.
 NOT_ACCOUNT_SCOPED = {

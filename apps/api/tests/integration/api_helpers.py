@@ -5,14 +5,17 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi import Request
 from httpx import ASGITransport, AsyncClient
 
 from auth.dependencies import get_current_user
 from auth.schemas import CurrentUser
-from core.email import get_mailer
+from core.email import Mailer
 from database.db_engine import get_session_factory, set_tenant
 from database.schema import Assistant, AssistantMember, CreditAccount, Membership, Tenant
+from mail import tasks
+from mail.app import open_worker
 from main import app
 
 ROLES = ("owner", "admin", "editor", "viewer", "unassigned", "stranger")
@@ -36,6 +39,27 @@ class World:
     ) -> tuple[int, object]:
         response = await self.client.request(method, path, json=body, headers={"x-test-user": who})
         return response.status_code, response.json() if response.content else None
+
+    async def deliver(self, mailer: Mailer | None = None) -> None:
+        """Run the worker over the queue once. Without a mailer, capture into `sent`."""
+        ours = {person.email for person in self.users.values()}
+        sent = self.sent
+
+        class Outbox(Mailer):
+            async def send(self, to: str, subject: str, body: str) -> None:
+                if to in ours:  # the database is shared with other tests
+                    sent.append((to, body))
+
+        with pytest.MonkeyPatch.context() as patch:
+            used = mailer or Outbox()
+            patch.setattr(tasks, "get_mailer", lambda: used)
+            async with open_worker() as worker:
+                await worker.run_worker_async(
+                    wait=False,
+                    delete_jobs="always",
+                    listen_notify=False,
+                    install_signal_handlers=False,
+                )
 
 
 async def seed_world() -> World:
@@ -80,17 +104,12 @@ async def seed_world() -> World:
 
 @asynccontextmanager
 async def running(world: World) -> AsyncIterator[World]:
-    """Login is faked by a header (JWT checks have their own tests); mail is captured."""
+    """Login is faked by a header (JWT checks have their own tests)."""
 
     def current_user(request: Request) -> CurrentUser:
         return world.users[request.headers["x-test-user"]]
 
-    class Outbox:
-        async def send(self, to: str, subject: str, body: str) -> None:
-            world.sent.append((to, body))
-
     app.dependency_overrides[get_current_user] = current_user
-    app.dependency_overrides[get_mailer] = Outbox
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             world.client = client

@@ -7,11 +7,11 @@ import { apiPath } from "@/lib/api-path";
 import type { Result } from "@/types/api/result";
 import {
   memberTargetSchema,
-  revokeSchema,
+  invitationTargetSchema,
   roleChangeSchema,
   workspaceAccessSchema,
   type MemberTarget,
-  type Revoke,
+  type InvitationTarget,
   type RoleChange,
   type WorkspaceAccessChange,
 } from "@/types/member/actions";
@@ -29,8 +29,14 @@ export async function inviteMember(tenantId: string, input: InviteValues): Promi
   });
 }
 
-export async function revokeInvitation(input: Revoke): Promise<Result<unknown>> {
-  const { tenantId, invitationId } = revokeSchema.parse(input);
+export async function resendInvitation(input: InvitationTarget): Promise<Result<unknown>> {
+  const { tenantId, invitationId } = invitationTargetSchema.parse(input);
+  const path = apiPath`/v1/tenants/${tenantId}/invitations/${invitationId}/resend`;
+  return callApi("POST", path, z.unknown());
+}
+
+export async function revokeInvitation(input: InvitationTarget): Promise<Result<unknown>> {
+  const { tenantId, invitationId } = invitationTargetSchema.parse(input);
   return callApi("DELETE", apiPath`/v1/tenants/${tenantId}/invitations/${invitationId}`, z.unknown());
 }
 

@@ -32,6 +32,7 @@ async def invite(world: World, who: str = "owner", **extra: object) -> str:
     body = {"email": world.users["newcomer"].email, **extra}
     status, _ = await world.call(who, "POST", invitations(world), body)
     assert status == 201
+    await world.deliver()
     return world.sent[-1][1].split("/invite/")[1].split()[0]
 
 
@@ -179,6 +180,7 @@ async def test_one_address_cannot_be_flooded_with_invitations(world: World) -> N
     ]
 
     assert statuses == [201] * limit + [429]
+    await world.deliver()
     assert len(world.sent) == limit
 
 
