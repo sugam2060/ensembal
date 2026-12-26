@@ -12,7 +12,7 @@ import { accountListSchema } from "@/types/account/account";
 
 export default async function Home() {
   // Layouts and pages render together, so each page checks the session itself.
-  await requireSession();
+  const session = await requireSession();
   const queryClient = getQueryClient();
   queryClient.setQueryData(queryKeys.accounts, await read("/v1/tenants", accountListSchema));
   return (
@@ -26,7 +26,7 @@ export default async function Home() {
           </Link>
         </Button>
       </div>
-      <AccountList />
+      <AccountList email={session.user.email} />
     </HydrationBoundary>
   );
 }

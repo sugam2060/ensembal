@@ -51,6 +51,20 @@ npm run dev
 A database volume created before the `dashboard` login existed needs it once: see
 `infra/postgres/init/02-dashboard-login.sql`. Emails arrive at http://localhost:8025.
 
+## Google sign-in
+
+1. In Google Cloud Console, under APIs and services, set up the OAuth consent screen, then
+   create an OAuth client ID of type "Web application".
+2. Add the redirect URI `http://localhost:3000/api/auth/callback/google`.
+3. Put the values in `.env.local` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and
+   restart `npm run dev`.
+
+## Registration
+
+Step 1 asks for the organization name, step 2 for the owner. The account needs a signed-in
+owner with a confirmed email, so the name waits in the browser and the home page creates the
+account after sign-in. Confirmed on another device, the owner is asked for the name again.
+
 ## Checks
 
 ```powershell
