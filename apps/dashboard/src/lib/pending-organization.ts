@@ -15,15 +15,21 @@ export function forgetPendingOrganization(): void {
   localStorage.removeItem(KEY);
 }
 
-/** Returns the name once, and only to the person who typed it. */
-export function takePendingOrganization(email: string): string | null {
+/**
+ * Returns the name once. `confirmed` means this email typed it. After Google the email was not
+ * known, so it may be someone else's on a shared browser: ask before using it.
+ */
+export function takePendingOrganization(
+  email: string,
+): { name: string; confirmed: boolean } | null {
   const raw = localStorage.getItem(KEY);
   forgetPendingOrganization();
   if (!raw) return null;
   try {
     const pending = pendingOrganizationSchema.parse(JSON.parse(raw));
     const theirs = pending.email === null || pending.email === email.toLowerCase();
-    return theirs && Date.now() - pending.savedAt < LIFETIME_MS ? pending.name : null;
+    if (!theirs || Date.now() - pending.savedAt >= LIFETIME_MS) return null;
+    return { name: pending.name, confirmed: pending.email !== null };
   } catch {
     return null;
   }

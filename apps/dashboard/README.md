@@ -63,7 +63,9 @@ A database volume created before the `dashboard` login existed needs it once: se
 
 Step 1 asks for the organization name, step 2 for the owner. The account needs a signed-in
 owner with a confirmed email, so the name waits in the browser and the home page creates the
-account after sign-in. Confirmed on another device, the owner is asked for the name again.
+account after sign-in. Confirmed on another device, the owner is asked for the name again. After
+Google the owner's email was not known when the name was saved, so it is only pre-filled and the
+owner confirms it: on a shared browser it may be someone else's.
 
 ## Checks
 
