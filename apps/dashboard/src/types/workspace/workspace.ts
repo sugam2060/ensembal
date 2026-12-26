@@ -18,16 +18,21 @@ const count = (min: number, max: number) =>
     .min(min, `At least ${min}`)
     .max(max, `At most ${max}`);
 
+// How a question is answered: editable at any time.
+const answerShape = {
+  retrieval_top_k: count(1, 100),
+  rerank_top_n: count(1, 20),
+  max_answer_words: count(50, 1500),
+};
+
+const withinRetrieved = (tuning: { retrieval_top_k: number; rerank_top_n: number }) =>
+  tuning.rerank_top_n <= tuning.retrieval_top_k;
+const RERANK = { path: ["rerank_top_n"], error: "Cannot be more than the passages retrieved" };
+
+// With how documents are processed, which is set only when the assistant is created.
 const tuningSchema = z
-  .object({
-    retrieval_top_k: count(1, 100),
-    rerank_top_n: count(1, 20),
-    max_answer_words: count(50, 1500),
-  })
-  .refine((tuning) => tuning.rerank_top_n <= tuning.retrieval_top_k, {
-    path: ["rerank_top_n"],
-    error: "Cannot be more than the passages retrieved",
-  });
+  .object({ ...answerShape, chunk_tokens: count(100, 1500), describe_figures: z.boolean() })
+  .refine(withinRetrieved, RERANK);
 
 export const workspaceDetailSchema = workspaceSchema.extend({
   greeting: z.string(),
@@ -56,3 +61,8 @@ export const createWorkspaceSchema = z.object({
 
 export type WorkspaceDetail = z.infer<typeof workspaceDetailSchema>;
 export type CreateWorkspaceValues = z.infer<typeof createWorkspaceSchema>;
+
+/** What an edit sends: anything else in the form is dropped. */
+export const updateWorkspaceSchema = createWorkspaceSchema.extend({
+  tuning: z.object(answerShape).refine(withinRetrieved, RERANK),
+});

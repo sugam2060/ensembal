@@ -1,3 +1,6 @@
 .env
 .claude/settings.local.json
 __pycache__/
+
+# Uploaded files
+apps/api/var/

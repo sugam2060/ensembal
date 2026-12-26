@@ -49,6 +49,19 @@ class CatalogueService:
             long_output=model.long_output_nanos_per_token,
         )
 
+    async def embedding_price(self, session: AsyncSession, model_id: str) -> Price:
+        return await self._input_only_price(session, model_id, "embedding")
+
+    async def rerank_price(self, session: AsyncSession, model_id: str) -> Price:
+        return await self._input_only_price(session, model_id, "rerank")
+
+    async def _input_only_price(self, session: AsyncSession, model_id: str, kind: str) -> Price:
+        model = await find_model(session, model_id)
+        if model is None or not model.is_active or model.kind != kind:
+            raise InvalidInputError(f"unknown {kind} model")
+        rate = model.input_nanos_per_token
+        return Price(input=rate, output=0, cached_input=rate, cache_write=rate)
+
     async def _chat_model(self, session: AsyncSession, model_id: str) -> AiModel:
         model = await find_model(session, model_id)
         if model is None or not model.is_active or model.kind != "chat":

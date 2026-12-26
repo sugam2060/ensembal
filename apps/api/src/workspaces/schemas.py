@@ -16,13 +16,11 @@ class Theme(Input):
     primary_color: str = Field(default="#5e6ad2", pattern=r"^#[0-9a-fA-F]{6}$")
 
 
-class Tuning(Input):
-    """No temperature or top_p: the answer model rejects them."""
+class AnswerTuning(Input):
+    """How a question is answered. No temperature or top_p: the answer model rejects them."""
 
     retrieval_top_k: int = Field(default=20, ge=1, le=100)
     rerank_top_n: int = Field(default=5, ge=1, le=20)
-    # Not shown to people: how hard the model reasons is ours to decide.
-    effort: Literal["low", "medium", "high"] = "medium"
     # What the answer is asked to stay under. Providers only take tokens: see below.
     max_answer_words: int = Field(default=300, ge=50, le=1500)
 
@@ -31,6 +29,18 @@ class Tuning(Input):
         if self.rerank_top_n > self.retrieval_top_k:
             raise ValueError("rerank_top_n cannot exceed retrieval_top_k")
         return self
+
+
+class Tuning(AnswerTuning):
+    """All of a draft's settings."""
+
+    # Not shown to people: how hard the model reasons is ours to decide.
+    effort: Literal["low", "medium", "high"] = "medium"
+
+    # How documents are cut up. Set when the assistant is created, and not changed after:
+    # a different size would cut, and embed, every document again.
+    chunk_tokens: int = Field(default=400, ge=100, le=1500)
+    describe_figures: bool = True
 
     @property
     def max_output_tokens(self) -> int:
@@ -54,6 +64,20 @@ class WorkspaceCreate(Input):
     position: Position = "right"
     theme: Theme = Field(default_factory=Theme)
     tuning: Tuning = Field(default_factory=Tuning)
+
+
+class WorkspaceUpdate(Input):
+    """Everything about an assistant that may change: all but how documents are processed."""
+
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=NO_NUL)
+    ]
+    instructions: str = Field(max_length=20000, pattern=NO_NUL)
+    model: str = Field(min_length=1, max_length=100, pattern=NO_NUL)
+    greeting: str = Field(max_length=500, pattern=NO_NUL)
+    position: Position
+    theme: Theme
+    tuning: AnswerTuning
 
 
 class WorkspaceSummary(BaseModel):

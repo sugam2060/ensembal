@@ -38,6 +38,14 @@ class Document(SQLModel, table=True):
         parent_fk("assistant_id", "assistants"),
         CheckConstraint("length(title) BETWEEN 1 AND 300", name="title"),
         Index("documents_recent_idx", "tenant_id", text("created_at DESC")),
+        Index(
+            "documents_live_title_idx",
+            "tenant_id",
+            "assistant_id",
+            "title",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
     )
 
     id: UUID = uuid_pk()
@@ -84,6 +92,9 @@ class DocumentVersion(SQLModel, table=True):
     content_sha256: bytes = Field(sa_type=LargeBinary)
     status: str | None = db_default("'pending'", Text)
     error_code: str | None = text_field(default=None)
+    # The provider's job and the hold paying for it, so a retry collects instead of resending.
+    parse_job_id: str | None = text_field(default=None)
+    parse_reservation_id: UUID | None = None
     created_at: datetime | None = now_on_insert()
     # Tombstone: the file and chunks are gone, the row stays so version history holds.
     content_deleted_at: datetime | None = timestamp()
@@ -97,6 +108,9 @@ class Chunk(SQLModel, table=True):
         parent_fk("document_version_id", "document_versions"),
         CheckConstraint("ordinal >= 0", name="ordinal"),
         CheckConstraint("token_count > 0", name="token_count"),
+        CheckConstraint("kind IN ('text', 'table', 'figure')", name="kind"),
+        # To copy the vector of text that was embedded before.
+        Index(None, "tenant_id", "content_hash"),
         # Exact vector search: filter by these, then sort by distance. No HNSW yet.
         Index(None, "tenant_id", "document_version_id", "embedding_model"),
         Index("chunks_search_idx", "search", postgresql_using="gin"),
@@ -112,6 +126,9 @@ class Chunk(SQLModel, table=True):
     token_count: int
     embedding: Any = Field(sa_type=Vector)  # no fixed size, so Phase 1 can compare models
     embedding_model: str = text_field()
+    kind: str = text_field()
+    content_hash: bytes = Field(sa_type=LargeBinary)
+    image_key: str | None = text_field(default=None)
     search: str | None = Field(
         default=None,
         sa_column=Column(TSVECTOR, Computed("to_tsvector('english', content)", persisted=True)),

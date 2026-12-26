@@ -4,9 +4,13 @@ from fastapi import FastAPI
 
 from billing.router import router as billing_router
 from catalogue.router import router as catalogue_router
+from chat.router import router as chat_router
+from documents.router import router as documents_router
+from evaluations.router import router as evaluations_router
 from health.router import router as health_router
 from invitations.router import router as invitations_router
 from members.router import router as members_router
+from search.router import router as search_router
 from tenants.router import me_router
 from tenants.router import router as tenants_router
 from workspaces.router import router as workspaces_router
@@ -20,6 +24,10 @@ def register_modules(app: FastAPI) -> None:
         tenants_router,
         me_router,
         workspaces_router,
+        documents_router,
+        search_router,
+        chat_router,
+        evaluations_router,
         members_router,
         invitations_router,
     ):

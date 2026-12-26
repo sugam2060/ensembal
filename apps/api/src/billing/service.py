@@ -7,8 +7,9 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from billing import repository
 from billing.schemas import Call, CreditOverview, Wallet
 from core.config import get_settings
-from core.errors import ConflictError, NotFoundError
-from database.schema import Assistant, CreditAccount, CreditTransfer
+from core.errors import ConflictError, InsufficientCreditError, NotFoundError
+from database.db_engine import TENANT_KEY
+from database.schema import Assistant, AssistantCredit, CreditAccount, CreditTransfer
 
 RECENT = 20
 
@@ -46,6 +47,19 @@ class CreditService:
                 for r in await repository.recent_calls(session, RECENT)
             ],
         )
+
+    async def require_credit(self, session: AsyncSession, assistant_id: UUID) -> None:
+        """No credit, no AI: checked before work starts. Each paid call still holds its own."""
+        wallet = await session.get(AssistantCredit, (session.info[TENANT_KEY], assistant_id))
+        if wallet is None or (wallet.balance_nanos or 0) <= (wallet.held_nanos or 0):
+            raise InsufficientCreditError("this assistant does not have enough credit")
+
+    async def available(self, session: AsyncSession, assistant_id: UUID) -> int:
+        """What the assistant can still spend, in nano-USD."""
+        wallet = await session.get(AssistantCredit, (session.info[TENANT_KEY], assistant_id))
+        if wallet is None:
+            return 0
+        return (wallet.balance_nanos or 0) - (wallet.held_nanos or 0)
 
     async def allocate(
         self,

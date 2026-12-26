@@ -9,6 +9,8 @@ RUN uv sync --locked --no-install-project
 COPY alembic.ini ./
 COPY src ./src
 
+ENV STORAGE_DIR=/data
+RUN mkdir /data && chown nobody /data
 ENV PATH="/app/.venv/bin:$PATH"
 USER nobody
 EXPOSE 8000

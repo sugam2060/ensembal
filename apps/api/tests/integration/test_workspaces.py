@@ -36,6 +36,8 @@ async def test_a_new_workspace_has_a_draft_with_defaults(world: World) -> None:
             "rerank_top_n": 5,
             "effort": "medium",
             "max_answer_words": 300,
+            "chunk_tokens": 400,
+            "describe_figures": True,
         },
     }
 
@@ -52,6 +54,8 @@ async def test_chosen_settings_are_saved(world: World) -> None:
             "rerank_top_n": 8,
             "effort": "low",
             "max_answer_words": 600,
+            "chunk_tokens": 800,
+            "describe_figures": False,
         },
     }
 
@@ -96,3 +100,58 @@ async def test_members_do_not_see_a_new_workspace_until_granted(world: World) ->
 
     for who in ("editor", "viewer", "unassigned"):
         assert (await world.call(who, "GET", f"{url(world)}/{created['id']}"))[0] == 404
+
+
+EDIT = {
+    "name": "Renamed",
+    "instructions": "Be brief.",
+    "model": "claude-haiku-5-5",
+    "greeting": "Hello",
+    "position": "left",
+    "theme": {"primary_color": "#000000"},
+    "tuning": {"retrieval_top_k": 10, "rerank_top_n": 3, "max_answer_words": 100},
+}
+
+
+async def test_editing_changes_the_draft_and_keeps_how_documents_are_processed(
+    world: World,
+) -> None:
+    made = {"name": "Returns", "tuning": {"chunk_tokens": 800, "describe_figures": False}}
+    _, created = await world.call("owner", "POST", url(world), made)
+    assert isinstance(created, dict)
+    one = f"{url(world)}/{created['id']}"
+
+    status, edited = await world.call("owner", "PUT", one, EDIT)
+
+    assert status == 200 and isinstance(edited, dict)
+    assert (await world.call("owner", "GET", one))[1] == edited
+    assert (edited["name"], edited["position"], edited["greeting"]) == ("Renamed", "left", "Hello")
+    assert edited["draft"]["number"] == 1 and edited["draft"]["model"] == "claude-haiku-5-5"
+    assert edited["draft"]["tuning"] == {
+        **EDIT["tuning"],  # type: ignore[dict-item]
+        "effort": "medium",
+        "chunk_tokens": 800,
+        "describe_figures": False,
+    }
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"tuning": {**EDIT["tuning"], "chunk_tokens": 500}},  # type: ignore[dict-item]
+        {"tuning": {**EDIT["tuning"], "rerank_top_n": 11}},  # type: ignore[dict-item]
+        {"model": "no-such-model"},
+        {"name": " "},
+    ],
+)
+async def test_an_edit_cannot_set_processing_or_bad_values(
+    world: World, bad: dict[str, object]
+) -> None:
+    _, created = await world.call("owner", "POST", url(world), {"name": "Returns"})
+    assert isinstance(created, dict)
+    one = f"{url(world)}/{created['id']}"
+
+    status, _ = await world.call("owner", "PUT", one, {**EDIT, **bad})
+
+    assert status == 422
+    assert (await world.call("owner", "GET", one))[1] == created

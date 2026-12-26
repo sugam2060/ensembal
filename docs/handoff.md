@@ -179,6 +179,8 @@ A version records the instructions, model, retrieval settings and exact document
 - Anthropic has no embedding model. Put embeddings behind a small interface, and store the model name with each chunk. Start with OpenAI `text-embedding-3-small`, and compare one alternative on the eval set in Phase 1.
 - If a tenant's entire content fits cheaply in the prompt, measure that as a baseline. RAG should have to beat it.
 
+Built: both searches, fused and reranked with Voyage `rerank-3` ([decision 0014](decisions/0014-retrieval.md)).
+
 ### 3.6 Answer flow
 
 Use a fixed flow, not an open-ended agent loop:
@@ -192,6 +194,8 @@ rewrite question (only when there is history) → retrieve → answer OR cannot_
 - The server checks that every citation number refers to a chunk that was retrieved, and removes any that don't.
 - When it can't answer, the widget offers a contact form that creates a ticket for the tenant.
 - Treat document text and visitor messages as untrusted data in the prompt. Version 1 has no tools that change anything, which limits the damage from prompt injection.
+
+Built, with up to two further searches by the model ([decision 0015](decisions/0015-support-agent.md)); streaming and ticket creation come with the widget.
 
 ### 3.7 Streaming
 
@@ -231,10 +235,12 @@ Keep these numbers configurable. LLM results vary between runs, so do not block 
 
 Write a small eval runner of our own instead of starting with a framework. The gate has to be explainable, and the runner is little code.
 
+Built as two suites, retrieval and agent, with our runner and gate and RAGAS for the judged scores ([decision 0016](decisions/0016-evals.md)).
+
 ### 3.10 Files and privacy
 
 - Accept PDF, Markdown and plain text, with limits on size and page count.
-- Parse in the worker with a timeout, because uploads are untrusted.
+- Parse in the worker with a timeout, because uploads are untrusted. PDFs are parsed by LlamaParse, charged by the page (`docs/decisions/0010-pdf-parsing.md`).
 - Delete conversations after 30 days by default. Deleting a document also deletes its chunks and vectors.
 - Do not write message content to application logs.
 

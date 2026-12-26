@@ -1,0 +1,28 @@
+from typing import Annotated
+
+from fastapi import Depends
+
+from database.db_engine import get_session_factory
+from evals.cases import CaseService
+from evals.generator import GeneratorService
+from evals.runner import RunService
+from evals.tasks import run_service
+from retrieval.service import RetrievalService
+
+
+def case_service() -> CaseService:
+    return CaseService()
+
+
+def generator_service() -> GeneratorService:
+    sessions = get_session_factory()
+    return GeneratorService(sessions, RetrievalService(sessions))
+
+
+def runs() -> RunService:
+    return run_service(get_session_factory())
+
+
+CaseServiceDep = Annotated[CaseService, Depends(case_service)]
+GeneratorServiceDep = Annotated[GeneratorService, Depends(generator_service)]
+RunServiceDep = Annotated[RunService, Depends(runs)]

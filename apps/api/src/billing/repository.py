@@ -94,11 +94,13 @@ async def stale_holds(session: AsyncSession, limit: int) -> Sequence[Row[Any]]:
 
 async def reserve_for_assistant(session: AsyncSession, tenant_id: UUID, amount: int) -> bool:
     """Move credit between unallocated and allocated. False if not enough is unallocated."""
+    # Cast every time: compared with a bare 0, Postgres would take the amount for a
+    # 32-bit integer and refuse anything over $2.14.
     rows = await run(
         session,
-        "UPDATE credit_accounts SET allocated_nanos = allocated_nanos + :amount "
-        "WHERE tenant_id = :tenant_id "
-        "AND (:amount < 0 OR balance_nanos - allocated_nanos >= :amount) RETURNING tenant_id",
+        "UPDATE credit_accounts SET allocated_nanos = allocated_nanos + CAST(:amount AS bigint) "
+        "WHERE tenant_id = :tenant_id AND (CAST(:amount AS bigint) < 0 "
+        "OR balance_nanos - allocated_nanos >= CAST(:amount AS bigint)) RETURNING tenant_id",
         tenant_id=tenant_id,
         amount=amount,
     )

@@ -58,6 +58,7 @@ class MeteredChat:
     markup_percent: int = 100
     tools: Sequence[Any] = field(default_factory=tuple)
     trace_text: bool = False  # for tests and eval runs only
+    spent_nanos: int = 0  # settled by this instance
 
     async def invoke(self, messages: Sequence[BaseMessage]) -> AIMessage:
         """Refused before the provider is reached if the assistant cannot afford it.
@@ -107,5 +108,6 @@ class MeteredChat:
         usage, cost = usage_of(reply), None
         if usage is not None:  # without it the hold stays and is charged in full
             cost = await ledger.settle(self.sessions, self.payer.tenant_id, reservation, usage)
+        self.spent_nanos += cost or 0
         trace.succeeded(reply, usage, cost)
         return reply

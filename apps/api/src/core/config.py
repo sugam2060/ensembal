@@ -1,8 +1,9 @@
 """Typed settings read from the environment (NestJS: ConfigModule)."""
 
 from functools import lru_cache
+from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,11 +16,37 @@ class Settings(BaseSettings):
     answer_model: str = "claude-sonnet-5-6"
     # One credit, in nano-USD: 10,000,000 is $0.01. The markup is on the provider's price.
     credit_nanos: int = Field(default=10_000_000, ge=1)
+    # The publish gate (handoff 3.9)
+    eval_min_cases: int = 20
+    eval_min_pass_rate: float = 0.85
+    eval_max_drop: float = 0.05
+
     credit_markup_percent: int = Field(default=100, ge=100)
+    # Uploaded files and what parsing made of them. The API and worker must share it.
+    storage_dir: Path = Path(__file__).parents[2] / "var"
+    storage_prefix: str = "ensemble"  # the folder everything of this application is in
+    # Cloudflare R2. All four, or none and files stay on local disk.
+    r2_endpoint_url: str | None = None  # https://<account id>.r2.cloudflarestorage.com
+    r2_access_key_id: SecretStr | None = None
+    r2_secret_access_key: SecretStr | None = None
+    r2_bucket: str | None = None
+    # LlamaParse. Without the key, parsing fails as "not_configured".
+    llama_cloud_api_key: SecretStr | None = None
+    llama_cloud_base_url: str = "https://api.cloud.llamaindex.ai"  # .eu. for the EU region
+    llama_parse_version: str = "2026-12-15"  # pinned, so the same file parses the same way
+    # Agentic tier: 10 of their credits a page, at $1.25 per 1,000.
+    parse_nanos_per_page: int = Field(default=12_500_000, gt=0)
+    # Under the 15 minutes after which a hold counts as abandoned.
+    parse_timeout_seconds: float = Field(default=600, gt=0, le=840)
+    # One vector space per model: changing it means embedding every document again.
+    embedding_model: str = "text-embedding-3-small"
+    caption_model: str = "claude-haiku-5-5"  # describes figures
     # Tracing is off unless both keys are set.
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"
+    voyage_api_key: SecretStr | None = None  # reranking search results
+    rerank_model: str = "rerank-3"
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     # The app logs in as a member of app_rw. It owns no tables and cannot bypass RLS.
@@ -55,6 +82,17 @@ class Settings(BaseSettings):
     db_pool_timeout: float = Field(default=30, gt=0)  # seconds to wait for a free one
     db_pool_recycle: int = Field(default=1800, ge=-1)  # replace after this age; -1 never
     db_pool_pre_ping: bool = True  # test a connection before handing it out
+
+    @model_validator(mode="after")
+    def whole_bucket(self) -> "Settings":
+        """Half of them would put files on local disk while looking set up."""
+        r2 = (self.r2_endpoint_url, self.r2_access_key_id, self.r2_secret_access_key)
+        if any((*r2, self.r2_bucket)) and not all((*r2, self.r2_bucket)):
+            raise ValueError(
+                "set all of R2_ENDPOINT_URL, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY "
+                "and R2_BUCKET, or none"
+            )
+        return self
 
 
 @lru_cache

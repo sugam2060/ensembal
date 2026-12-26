@@ -18,11 +18,76 @@ NEW_WORKSPACE = {"name": "Billing help"}
 TRANSFER = {"amount_nanos": -1}  # takes back from an empty wallet
 ORGANIZATION = {"name": "Acme Support", "website_url": "https://acme.example.com"}
 
+UPDATE = {
+    "name": "Renamed",
+    "instructions": "Be brief.",
+    "model": "claude-sonnet-5-6",
+    "greeting": "Hello",
+    "position": "left",
+    "theme": {"primary_color": "#000000"},
+    "tuning": {"retrieval_top_k": 10, "rerank_top_n": 3, "max_answer_words": 100},
+}
+
 # Expected status, in the order of ROLES:    owner admin editor viewer unassigned stranger
 MATRIX: list[tuple[str, str, object, tuple[int, ...]]] = [
     ("GET", T, None, (200, 200, 200, 200, 200, 404)),
     ("GET", T + "/assistants", None, (200, 200, 200, 200, 200, 404)),
     ("GET", W, None, (200, 200, 200, 200, 404, 404)),
+    # These assistants have no draft, so an allowed caller is told so.
+    ("PUT", W, UPDATE, (409, 409, 409, 403, 404, 404)),
+    # Nothing is uploaded, so an allowed search finds nothing and pays nothing.
+    ("POST", W + "/search", {"question": "returns?"}, (200, 200, 200, 403, 404, 404)),
+    ("POST", W + "/chat", {"question": "returns?"}, (409, 409, 409, 403, 404, 404)),
+    ("GET", W + "/evals/cases?suite=rag", None, (200, 200, 200, 200, 404, 404)),
+    (
+        "POST",
+        W + "/evals/cases",
+        {"suite": "rag", "question": "q", "reference_answer": "a"},
+        (201, 201, 201, 403, 404, 404),
+    ),
+    (
+        "POST",
+        W + "/evals/cases/approve",
+        {"case_ids": [str(uuid4())]},
+        (404, 404, 404, 403, 404, 404),
+    ),
+    (
+        "POST",
+        W + "/evals/cases/generate",
+        {"suite": "rag", "count": 1},
+        (409, 409, 409, 403, 404, 404),
+    ),
+    (
+        "POST",
+        W + "/evals/cases/improve",
+        {"suite": "rag", "question": "q", "reference_answer": "a"},
+        (409, 409, 409, 403, 404, 404),
+    ),
+    (
+        "PUT",
+        W + "/evals/cases/{case_id}",
+        {"suite": "rag", "question": "q", "reference_answer": "a"},
+        (404, 404, 404, 403, 404, 404),
+    ),
+    ("DELETE", W + "/evals/cases/{case_id}", None, (404, 404, 404, 403, 404, 404)),
+    ("GET", W + "/evals/estimate?suite=rag", None, (409, 409, 409, 409, 404, 404)),
+    ("GET", W + "/evals/agreement?suite=rag", None, (200, 200, 200, 200, 404, 404)),
+    ("GET", W + "/evals/runs?suite=rag", None, (200, 200, 200, 200, 404, 404)),
+    ("POST", W + "/evals/runs", {"suite": "rag"}, (409, 409, 409, 403, 404, 404)),
+    ("GET", W + "/evals/runs/{run_id}", None, (404, 404, 404, 404, 404, 404)),
+    ("POST", W + "/evals/runs/{run_id}/resume", None, (404, 404, 404, 403, 404, 404)),
+    (
+        "PUT",
+        W + "/evals/runs/{run_id}/results/{case_id}",
+        {"agrees": True},
+        (404, 404, 404, 403, 404, 404),
+    ),
+    ("GET", W + "/documents", None, (200, 200, 200, 200, 404, 404)),
+    # No body: an allowed caller gets past the permission check to "no file".
+    ("POST", W + "/documents", None, (422, 422, 422, 403, 404, 404)),
+    ("POST", W + "/documents/{document_id}/versions", None, (422, 422, 422, 403, 404, 404)),
+    ("DELETE", W + "/documents/{document_id}", None, (404, 404, 404, 403, 404, 404)),
+    ("GET", W + "/documents/{document_id}/chunks", None, (404, 404, 404, 404, 404, 404)),
     ("PUT", T, ORGANIZATION, (200, 200, 403, 403, 403, 404)),
     ("POST", "/v1/me/sync", None, (204, 204, 204, 204, 204, 204)),
     ("POST", T + "/assistants", NEW_WORKSPACE, (201, 201, 403, 403, 403, 404)),
@@ -71,6 +136,9 @@ async def fill(world: World, path: str) -> str:
         assistant_id=world.first,
         user_id=world.users["viewer"].id,
         invitation_id=invitation_id,
+        document_id=uuid4(),
+        case_id=uuid4(),
+        run_id=uuid4(),
     )
 
 
@@ -89,7 +157,7 @@ async def test_route_permissions(
 
 
 async def test_the_matrix_covers_every_v1_route() -> None:
-    listed = {(method, path) for method, path, _, _ in MATRIX} | NOT_ACCOUNT_SCOPED
+    listed = {(method, path.split("?")[0]) for method, path, _, _ in MATRIX} | NOT_ACCOUNT_SCOPED
     served = {
         (method.upper(), path)
         for path, operations in app.openapi()["paths"].items()

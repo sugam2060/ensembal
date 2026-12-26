@@ -11,7 +11,6 @@ function Setting({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-/** Read only: editing a draft is not built yet. */
 type Props = { workspace: WorkspaceDetail; models: Model[] };
 
 export function WorkspaceSettings({ workspace, models }: Props) {
@@ -57,6 +56,8 @@ export function WorkspaceSettings({ workspace, models }: Props) {
             <Setting label="Passages retrieved" value={draft.tuning.retrieval_top_k} />
             <Setting label="Passages kept after reranking" value={draft.tuning.rerank_top_n} />
             <Setting label="Longest answer, in words" value={draft.tuning.max_answer_words} />
+            <Setting label="Passage size, in tokens" value={draft.tuning.chunk_tokens} />
+            <Setting label="Describe figures" value={draft.tuning.describe_figures ? "Yes" : "No"} />
           </dl>
         </FormSection>
       )}

@@ -16,6 +16,8 @@ from billing import tasks as billing_tasks
 from core.config import get_settings
 from core.tracing import flush_traces
 from database.db_engine import create_engine, get_session_factory
+from evals import tasks as eval_tasks
+from ingestion import tasks as ingestion_tasks
 from llm.metered import drain
 from mail import tasks as mail_tasks
 
@@ -31,6 +33,8 @@ async def open_worker() -> AsyncIterator[App]:
     app = App(connector=PsycopgConnector(conninfo=conninfo.render_as_string(hide_password=False)))
     mail_tasks.register(app, async_sessionmaker(engine, class_=AsyncSession))
     billing_tasks.register(app, get_session_factory())
+    ingestion_tasks.register(app, get_session_factory())
+    eval_tasks.register(app, get_session_factory())
     try:
         async with app.open_async():
             yield app

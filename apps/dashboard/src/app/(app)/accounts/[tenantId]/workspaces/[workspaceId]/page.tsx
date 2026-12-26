@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LuArrowLeft } from "react-icons/lu";
+import { LuArrowLeft, LuFileText, LuMessageSquare, LuPencil, LuSearch } from "react-icons/lu";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -26,12 +26,44 @@ export default async function WorkspacePage({ params }: Props) {
         title={workspace.name}
         description={workspace.can_edit ? "You can edit this assistant" : "You have read-only access"}
         action={
-          <Button asChild variant="ghost">
-            <Link href={`/accounts/${tenantId}`}>
-              <LuArrowLeft aria-hidden="true" />
-              All assistants
-            </Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button asChild variant="ghost">
+              <Link href={`/accounts/${tenantId}`}>
+                <LuArrowLeft aria-hidden="true" />
+                All assistants
+              </Link>
+            </Button>
+            {workspace.can_edit && workspace.draft && (
+              <Button asChild variant="outline">
+                <Link href={`/accounts/${tenantId}/workspaces/${workspaceId}/edit`}>
+                  <LuPencil aria-hidden="true" />
+                  Edit
+                </Link>
+              </Button>
+            )}
+            <Button asChild variant="outline">
+              <Link href={`/accounts/${tenantId}/workspaces/${workspaceId}/documents`}>
+                <LuFileText aria-hidden="true" />
+                Documents
+              </Link>
+            </Button>
+            {workspace.can_edit && (
+              <Button asChild variant="outline">
+                <Link href={`/accounts/${tenantId}/workspaces/${workspaceId}/search`}>
+                  <LuSearch aria-hidden="true" />
+                  Test search
+                </Link>
+              </Button>
+            )}
+            {workspace.can_edit && (
+              <Button asChild>
+                <Link href={`/accounts/${tenantId}/workspaces/${workspaceId}/chat`}>
+                  <LuMessageSquare aria-hidden="true" />
+                  Test chat
+                </Link>
+              </Button>
+            )}
+          </div>
         }
       />
       <WorkspaceSettings workspace={workspace} models={models} />

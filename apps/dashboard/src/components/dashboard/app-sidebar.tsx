@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LuCoins, LuLayoutGrid, LuUsers } from "react-icons/lu";
+import { LuCoins, LuFlaskConical, LuLayoutGrid, LuUsers } from "react-icons/lu";
 
 import { AccountSwitcher } from "@/components/dashboard/account-switcher";
 import { UserMenu } from "@/components/dashboard/user-menu";
@@ -33,6 +33,12 @@ export function AppSidebar({ account, user }: { account: Account; user: MenuUser
       href: base,
       icon: LuLayoutGrid,
       active: path === base || path.startsWith(`${base}/workspaces`),
+    },
+    {
+      label: "Evals",
+      href: `${base}/evals`,
+      icon: LuFlaskConical,
+      active: path.startsWith(`${base}/evals`),
     },
     ...(account.role === "member"
       ? []

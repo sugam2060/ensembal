@@ -53,6 +53,8 @@ def setup_logging() -> None:
         server = logging.getLogger(name)
         server.handlers, server.propagate = [], True
     logging.getLogger("uvicorn.access").disabled = True
+    # httpx logs every full URL, and a download link carries its own access key.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 class RequestLog:

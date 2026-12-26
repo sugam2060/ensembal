@@ -19,13 +19,20 @@ def imported_roots(path: Path) -> set[str]:
     return roots
 
 
-@pytest.mark.parametrize("module", ["ingestion", "retrieval", "evals"])
+@pytest.mark.parametrize("module", ["ingestion", "retrieval", "assistant", "evals"])
 def test_reusable_module_has_no_web_imports(module: str) -> None:
     for path in (SRC / module).rglob("*.py"):
         assert not imported_roots(path) & FORBIDDEN, path
 
 
-PROVIDERS = {"anthropic", "openai", "langchain_anthropic", "langchain_openai", "voyageai"}
+PROVIDERS = {
+    "anthropic",
+    "openai",
+    "langchain_anthropic",
+    "langchain_openai",
+    "voyageai",
+    "llama_cloud",
+}
 
 
 def test_only_llm_talks_to_model_providers() -> None:

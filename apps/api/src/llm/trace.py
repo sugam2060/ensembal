@@ -9,6 +9,7 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, BaseMessage
 
+from billing.ledger import Payer
 from billing.money import Usage
 from core import tracing
 from core.logs import request_id
@@ -69,3 +70,32 @@ class CallTrace:
             # The type only: a provider's error message can repeat the request.
             self.generation.update(level="ERROR", status_message=type(error).__name__)
             self.generation.end()
+
+
+def trace_usage(
+    name: str,
+    model: str,
+    units: int,
+    cost_nanos: int | None,
+    payer: Payer,
+    error: Exception | None = None,
+) -> None:
+    """A parse or an embedding in Langfuse: how much and what it cost, never the content."""
+    with tracing.never_fail():
+        if not (tracer := tracing.get_tracer()):
+            return
+        generation = tracer.start_observation(
+            as_type="generation",
+            name=name,
+            model=model,
+            metadata={
+                "tenant_id": str(payer.tenant_id),
+                "assistant_id": str(payer.assistant_id),
+                "units": units,
+            },
+        )
+        if error is not None:
+            generation.update(level="ERROR", status_message=type(error).__name__)
+        elif cost_nanos is not None:
+            generation.update(cost_details={"total": cost_nanos / 1e9})
+        generation.end()

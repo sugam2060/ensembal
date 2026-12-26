@@ -105,6 +105,8 @@ async def seed() -> Seeded:
             token_count=4,
             embedding=[0.1, 0.2, 0.3],
             embedding_model="test",
+            kind="text",
+            content_hash=b"hash",
         )
         session.add(chunk)
         await session.commit()

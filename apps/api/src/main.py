@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from app_module import register_modules
 from core.config import get_settings
 from core.errors import AppError
+from core.limits import BodyLimit
 from core.logs import RequestLog, setup_logging
 from core.tracing import flush_traces
 from database.db_engine import dispose_engine
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
+    app.add_middleware(BodyLimit)
     app.add_middleware(RequestLog)
     app.add_exception_handler(AppError, handle_app_error)
     register_modules(app)

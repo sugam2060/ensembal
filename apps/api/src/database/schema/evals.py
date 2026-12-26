@@ -35,6 +35,8 @@ class EvalCase(SQLModel, table=True):
         CheckConstraint("expected IN ('answer', 'cannot_answer')", name="expected"),
         CheckConstraint("status IN ('draft', 'approved', 'archived')", name="status"),
         CheckConstraint("origin IN ('manual', 'generated')", name="origin"),
+        CheckConstraint("suite IN ('rag', 'agent')", name="suite"),
+        CheckConstraint("suite = 'agent' OR expected = 'answer'", name="rag_expected"),
         CheckConstraint(
             "status <> 'approved' OR (approved_by IS NOT NULL AND approved_at IS NOT NULL)",
             name="approval",
@@ -49,6 +51,8 @@ class EvalCase(SQLModel, table=True):
     id: UUID = uuid_pk()
     tenant_id: UUID
     assistant_id: UUID
+    suite: str | None = db_default("'agent'", Text)
+    category: str | None = text_field(default=None)  # the kind of edge case generated
     question: str = text_field()
     expected: str = text_field()
     reference_answer: str | None = text_field(default=None)
@@ -93,6 +97,8 @@ class EvalRun(SQLModel, table=True):
         parent_fk("baseline_run_id", "eval_runs", ondelete=None),
         CheckConstraint("status IN ('queued', 'running', 'completed', 'failed')", name="status"),
         CheckConstraint("gate_passed IS NULL OR status = 'completed'", name="gate_passed"),
+        CheckConstraint("suite IN ('rag', 'agent')", name="suite"),
+        CheckConstraint("gate_passed IS NULL OR suite = 'agent'", name="agent_gate"),
         CheckConstraint("case_count >= 0 AND pass_count >= 0", name="counts"),
         CheckConstraint("critical_failures >= 0", name="critical_failures"),
         CheckConstraint("pass_count <= case_count", name="pass_count"),
@@ -107,6 +113,10 @@ class EvalRun(SQLModel, table=True):
     assistant_version_id: UUID
     baseline_run_id: UUID | None = None  # published version on the same test set
     status: str | None = db_default("'queued'", Text)
+    suite: str | None = db_default("'agent'", Text)
+    # what the run used: cases, model, instructions, tuning, document versions
+    config: dict[str, Any] = Field(default_factory=dict, sa_type=JSONB)
+    error: str | None = text_field(default=None)
     test_set_hash: bytes = Field(sa_type=LargeBinary)  # equal hashes = same test set
     judge_model: str = text_field()
     thresholds: dict[str, Any] = Field(sa_type=JSONB)  # gate settings used for this run
@@ -142,3 +152,6 @@ class EvalResult(SQLModel, table=True):
     judge_reason: str | None = text_field(default=None)
     latency_ms: int | None = None
     cost_nanos: int | None = Field(default=None, sa_type=BigInteger)
+    scores: dict[str, Any] = Field(default_factory=dict, sa_type=JSONB)
+    retrieved: list[dict[str, Any]] = Field(default_factory=list, sa_type=JSONB)
+    human_agrees: bool | None = None  # a person checking the judge

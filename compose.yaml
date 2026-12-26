@@ -14,9 +14,16 @@ include:
 x-ai: &ai
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
   LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
   LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
   LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}
+  LLAMA_CLOUD_API_KEY: ${LLAMA_CLOUD_API_KEY:-}
+  LLAMA_CLOUD_BASE_URL: ${LLAMA_CLOUD_BASE_URL:-https://api.cloud.llamaindex.ai}
+  R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:-}
+  R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+  R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+  R2_BUCKET: ${R2_BUCKET:-}
 
 x-api: &api
   build: ./apps/api
@@ -45,6 +52,8 @@ services:
     <<: *api
     # Time for running model calls to finish and be charged (llm/metered.py).
     stop_grace_period: 140s
+    volumes:
+      - files:/data
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
@@ -56,6 +65,8 @@ services:
     <<: *api
     command: python src/worker.py
     stop_grace_period: 140s
+    volumes:
+      - files:/data
     environment:
       <<: *ai
       DATABASE_URL: postgresql+asyncpg://app:${APP_DB_PASSWORD:-app}@db:5432/support
@@ -95,3 +106,4 @@ services:
 
 volumes:
   dashboard-secrets:
+  files:

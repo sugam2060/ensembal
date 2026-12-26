@@ -29,3 +29,13 @@ class InvalidInputError(AppError):
 
 class TooManyRequestsError(AppError):
     status_code = 429
+
+
+class StorageUnavailableError(AppError):
+    status_code = 503
+
+
+class ServiceUnavailableError(AppError):
+    """A model provider is not set up or did not answer. The message is shown to people."""
+
+    status_code = 503

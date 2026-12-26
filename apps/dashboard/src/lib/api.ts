@@ -17,9 +17,12 @@ export async function fetchApi(method: Method, path: string, body?: unknown): Pr
     method,
     headers: {
       authorization: `Bearer ${token}`,
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      // For a file upload fetch sets the multipart header itself.
+      ...(body === undefined || body instanceof FormData
+        ? {}
+        : { "content-type": "application/json" }),
     },
-    body: body === undefined ? null : JSON.stringify(body),
+    body: body === undefined ? null : body instanceof FormData ? body : JSON.stringify(body),
     cache: "no-store",
   });
 }
@@ -42,7 +45,12 @@ export async function callApi<T>(
   return {
     ok: false,
     status: response.status,
-    error: typeof detail === "string" ? detail : "That did not work. Check the fields.",
+    error:
+      typeof detail === "string"
+        ? detail
+        : response.status >= 500 // our fault, so do not send them to check what they typed
+          ? "Something went wrong on our side. Try again."
+          : "That did not work. Check the fields.",
   };
 }
 
