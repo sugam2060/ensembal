@@ -15,6 +15,7 @@ W = T + "/assistants/{assistant_id}"
 NEW_INVITE = {"email": f"someone-{uuid4().hex}@acme.example.com"}
 GRANT = {"role": "viewer"}
 NEW_WORKSPACE = {"name": "Billing help"}
+TRANSFER = {"amount_nanos": -1}  # takes back from an empty wallet
 ORGANIZATION = {"name": "Acme Support", "website_url": "https://acme.example.com"}
 
 # Expected status, in the order of ROLES:    owner admin editor viewer unassigned stranger
@@ -25,6 +26,8 @@ MATRIX: list[tuple[str, str, object, tuple[int, ...]]] = [
     ("PUT", T, ORGANIZATION, (200, 200, 403, 403, 403, 404)),
     ("POST", "/v1/me/sync", None, (204, 204, 204, 204, 204, 204)),
     ("POST", T + "/assistants", NEW_WORKSPACE, (201, 201, 403, 403, 403, 404)),
+    ("GET", T + "/credits", None, (200, 200, 403, 403, 403, 404)),
+    ("POST", W + "/credit-transfers", TRANSFER, (409, 409, 403, 403, 403, 404)),
     ("GET", T + "/members", None, (200, 200, 403, 403, 403, 404)),
     ("PATCH", T + "/members/{user_id}", {"role": "admin"}, (200, 403, 403, 403, 403, 404)),
     ("DELETE", T + "/members/{user_id}", None, (204, 204, 403, 403, 403, 404)),

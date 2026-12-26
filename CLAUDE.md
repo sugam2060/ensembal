@@ -21,7 +21,9 @@ Authentication and authorization were built before Phase 1 (the user's choice), 
 
 Email goes through a Procrastinate queue: call `queue_email()` with a template from `apps/api/src/mail/templates`, never SMTP from a request (`docs/decisions/0006-email-queue.md`). Real delivery needs Resend settings from the user.
 
-Phase 0 is built: `docker compose up --build` at the root starts everything, and `.github/workflows/ci.yml` runs the checks. CI has not run yet, because the repository has no GitHub remote. Phase 1 is next.
+Phase 0 is built: `docker compose up --build` at the root starts everything, and `.github/workflows/ci.yml` runs the checks. CI has not run yet, because the repository has no GitHub remote.
+
+Phase 1 is being built in parts, each stopping for review. Part 1.0a is built: credit is allocated to each assistant, and every model call is held and settled by `src/llm/metered.py` (`docs/decisions/0008-credit-wallets.md`). Part 1.0b is built: JSON logs with request ids (`src/core/logs.py`), Langfuse tracing of every metered call when its keys are set (`docs/decisions/0009-logs-and-traces.md`), and `src/cli.py`. Next is 1.1: PDF parsing. Embedding and rerank clients are added to `src/llm/` with the parts that use them. No live model call has been made: ask for the monthly budget first.
 
 `docs/reference/` (the prototype of streaming and credits) has not been added yet.
 
@@ -45,6 +47,12 @@ uv run fastapi dev src/main.py
 
 ```powershell
 uv run python src/worker.py
+```
+
+Operator commands (`grant`, `balance`, `allocate`, `test-call`; the account id is in the dashboard's address bar):
+
+```powershell
+uv run python src/cli.py grant <account id> 100
 ```
 
 ```powershell

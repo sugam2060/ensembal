@@ -7,10 +7,10 @@ from database.schema import AiModel
 
 
 async def active_models(session: AsyncSession) -> Sequence[AiModel]:
-    """By provider, cheapest first."""
+    """Chat models, by provider, cheapest first."""
     query = (
         select(AiModel)
-        .where(col(AiModel.is_active).is_(True))
+        .where(col(AiModel.is_active).is_(True), col(AiModel.kind) == "chat")
         .order_by(AiModel.provider, col(AiModel.input_nanos_per_token))
     )
     return (await session.exec(query)).all()

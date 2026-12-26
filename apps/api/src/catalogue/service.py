@@ -1,5 +1,6 @@
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from billing.money import Price
 from catalogue.repository import active_models, find_model
 from catalogue.schemas import LongContextPrice, ModelInfo
 from core.errors import InvalidInputError
@@ -33,6 +34,23 @@ class CatalogueService:
         return [info(model) for model in await active_models(session)]
 
     async def require_active(self, session: AsyncSession, model_id: str) -> None:
+        await self._chat_model(session, model_id)
+
+    async def chat_price(self, session: AsyncSession, model_id: str) -> tuple[str, Price]:
+        """Who serves the model, and what it charges."""
+        model = await self._chat_model(session, model_id)
+        return model.provider, Price(
+            input=model.input_nanos_per_token,
+            output=model.output_nanos_per_token,
+            cached_input=model.cached_input_nanos_per_token,
+            cache_write=model.cache_write_nanos_per_token,
+            long_over=model.long_context_over_tokens,
+            long_input=model.long_input_nanos_per_token,
+            long_output=model.long_output_nanos_per_token,
+        )
+
+    async def _chat_model(self, session: AsyncSession, model_id: str) -> AiModel:
         model = await find_model(session, model_id)
-        if model is None or not model.is_active:
+        if model is None or not model.is_active or model.kind != "chat":
             raise InvalidInputError("unknown model")
+        return model

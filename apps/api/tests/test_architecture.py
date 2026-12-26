@@ -23,3 +23,13 @@ def imported_roots(path: Path) -> set[str]:
 def test_reusable_module_has_no_web_imports(module: str) -> None:
     for path in (SRC / module).rglob("*.py"):
         assert not imported_roots(path) & FORBIDDEN, path
+
+
+PROVIDERS = {"anthropic", "openai", "langchain_anthropic", "langchain_openai", "voyageai"}
+
+
+def test_only_llm_talks_to_model_providers() -> None:
+    """So that no call can skip the credit hold."""
+    for path in SRC.rglob("*.py"):
+        if path.relative_to(SRC).parts[0] != "llm":
+            assert not imported_roots(path) & PROVIDERS, path

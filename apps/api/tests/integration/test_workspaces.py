@@ -35,7 +35,7 @@ async def test_a_new_workspace_has_a_draft_with_defaults(world: World) -> None:
             "retrieval_top_k": 20,
             "rerank_top_n": 5,
             "effort": "medium",
-            "max_answer_tokens": 2048,
+            "max_answer_words": 300,
         },
     }
 
@@ -51,7 +51,7 @@ async def test_chosen_settings_are_saved(world: World) -> None:
             "retrieval_top_k": 30,
             "rerank_top_n": 8,
             "effort": "low",
-            "max_answer_tokens": 4096,
+            "max_answer_words": 600,
         },
     }
 
@@ -81,7 +81,7 @@ async def test_chosen_settings_are_saved(world: World) -> None:
         {"tuning": {"top_p": 0.9}},
         {"tuning": {"retrieval_top_k": 0}},
         {"tuning": {"retrieval_top_k": 5, "rerank_top_n": 6}},
-        {"tuning": {"max_answer_tokens": 100000}},
+        {"tuning": {"max_answer_words": 100000}},
     ],
 )
 async def test_bad_input_is_rejected(world: World, bad: dict[str, object]) -> None:

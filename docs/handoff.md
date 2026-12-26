@@ -209,6 +209,8 @@ Tenants pay, not visitors. `docs/reference/credits.py` holds the worst-case cost
 - Meter embedding calls too.
 - Let tenants set a daily limit, so abuse of a public widget can't empty their balance overnight.
 
+Built: credit is allocated to each assistant, which spends only its allocation, and the daily limit is per assistant ([decision 0008](decisions/0008-credit-wallets.md)).
+
 ### 3.9 Evaluation and the publish gate
 
 **Test cases** have a question, an expected outcome (`answer` or `cannot_answer`), an approved reference answer, the source chunks if known, and a `critical` flag.

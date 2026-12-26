@@ -1,17 +1,13 @@
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
+
+from core.schemas import Input
 
 # Postgres cannot store NUL in text, so refuse it here with a 422.
 NO_NUL = r"^[^\x00]*$"
 Position = Literal["left", "right"]
-
-
-class Input(BaseModel):
-    """Unknown fields are an error: nothing such as raw CSS or temperature slips through."""
-
-    model_config = ConfigDict(extra="forbid")
 
 
 class Theme(Input):
@@ -25,15 +21,26 @@ class Tuning(Input):
 
     retrieval_top_k: int = Field(default=20, ge=1, le=100)
     rerank_top_n: int = Field(default=5, ge=1, le=20)
+    # Not shown to people: how hard the model reasons is ours to decide.
     effort: Literal["low", "medium", "high"] = "medium"
-    # Includes the model's thinking, which counts toward max_tokens.
-    max_answer_tokens: int = Field(default=2048, ge=1024, le=8192)
+    # What the answer is asked to stay under. Providers only take tokens: see below.
+    max_answer_words: int = Field(default=300, ge=50, le=1500)
 
     @model_validator(mode="after")
     def rerank_within_retrieved(self) -> Self:
         if self.rerank_top_n > self.retrieval_top_k:
             raise ValueError("rerank_top_n cannot exceed retrieval_top_k")
         return self
+
+    @property
+    def max_output_tokens(self) -> int:
+        """The provider's hard stop, far enough above the word limit not to cut an answer.
+
+        A word is often more than one token, several in Nepali, and the model's
+        reasoning counts too.
+        """
+        reasoning = {"low": 1024, "medium": 2048, "high": 4096}[self.effort]
+        return self.max_answer_words * 4 + reasoning
 
 
 class WorkspaceCreate(Input):

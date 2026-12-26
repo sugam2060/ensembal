@@ -61,8 +61,7 @@ def test_orm_account_insert_stays_within_the_column_grant() -> None:
         connection.execute(
             text(
                 "CREATE TABLE credit_accounts (tenant_id TEXT, balance_nanos INT, "
-                "reserved_nanos INT, widget_daily_limit_nanos INT, widget_day TEXT, "
-                "widget_day_nanos INT)"
+                "allocated_nanos INT)"
             )
         )
     event.listen(engine, "before_cursor_execute", lambda c, cur, sql, *a: statements.append(sql))
@@ -71,6 +70,4 @@ def test_orm_account_insert_stays_within_the_column_grant() -> None:
         session.add(CreditAccount(tenant_id=uuid4()))
         session.commit()
 
-    assert statements[0].startswith(
-        "INSERT INTO credit_accounts (tenant_id, widget_daily_limit_nanos) VALUES"
-    )
+    assert statements[0].startswith("INSERT INTO credit_accounts (tenant_id) VALUES")

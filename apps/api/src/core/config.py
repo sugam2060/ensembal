@@ -13,6 +13,15 @@ class Settings(BaseSettings):
     docs_enabled: bool = False
     # Recorded on each new assistant version.
     answer_model: str = "claude-sonnet-5-6"
+    # One credit, in nano-USD: 10,000,000 is $0.01. The markup is on the provider's price.
+    credit_nanos: int = Field(default=10_000_000, ge=1)
+    credit_markup_percent: int = Field(default=100, ge=100)
+    # Tracing is off unless both keys are set.
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+    anthropic_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
     # The app logs in as a member of app_rw. It owns no tables and cannot bypass RLS.
     database_url: SecretStr | None = None
     # The worker's own login, a member of app_worker: the queue and the waiting emails.

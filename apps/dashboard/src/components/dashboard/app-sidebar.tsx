@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LuLayoutGrid, LuUsers } from "react-icons/lu";
+import { LuCoins, LuLayoutGrid, LuUsers } from "react-icons/lu";
 
 import { AccountSwitcher } from "@/components/dashboard/account-switcher";
 import { UserMenu } from "@/components/dashboard/user-menu";
@@ -42,6 +42,12 @@ export function AppSidebar({ account, user }: { account: Account; user: MenuUser
             href: `${base}/members`,
             icon: LuUsers,
             active: path === `${base}/members`,
+          },
+          {
+            label: "Credits",
+            href: `${base}/credits`,
+            icon: LuCoins,
+            active: path === `${base}/credits`,
           },
         ]),
   ];

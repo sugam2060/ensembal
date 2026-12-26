@@ -6,7 +6,6 @@ export const workspaceListSchema = z.array(workspaceSchema);
 export type Workspace = z.infer<typeof workspaceSchema>;
 
 export const positionSchema = z.enum(["left", "right"]);
-export const effortSchema = z.enum(["low", "medium", "high"]);
 
 const themeSchema = z.object({
   primary_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a color like #5e6ad2"),
@@ -23,8 +22,7 @@ const tuningSchema = z
   .object({
     retrieval_top_k: count(1, 100),
     rerank_top_n: count(1, 20),
-    effort: effortSchema,
-    max_answer_tokens: count(1024, 8192),
+    max_answer_words: count(50, 1500),
   })
   .refine((tuning) => tuning.rerank_top_n <= tuning.retrieval_top_k, {
     path: ["rerank_top_n"],

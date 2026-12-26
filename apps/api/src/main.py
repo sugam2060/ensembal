@@ -9,12 +9,19 @@ from fastapi.responses import JSONResponse
 from app_module import register_modules
 from core.config import get_settings
 from core.errors import AppError
+from core.logs import RequestLog, setup_logging
+from core.tracing import flush_traces
 from database.db_engine import dispose_engine
+from llm.metered import drain
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # Again: `fastapi run` imports the app first and configures logging after.
+    setup_logging()
     yield
+    await drain()
+    flush_traces()
     await dispose_engine()
 
 
@@ -24,6 +31,7 @@ async def handle_app_error(request: Request, error: Exception) -> JSONResponse:
 
 
 def create_app() -> FastAPI:
+    setup_logging()
     settings = get_settings()
     app = FastAPI(
         title=settings.app_name,
@@ -32,6 +40,7 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
+    app.add_middleware(RequestLog)
     app.add_exception_handler(AppError, handle_app_error)
     register_modules(app)
     return app

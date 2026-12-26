@@ -1,7 +1,14 @@
 """Every table. Importing this package registers them all on SQLModel.metadata."""
 
 from database.schema.assistants import Assistant, AssistantVersion, AssistantVersionDocument
-from database.schema.billing import CreditAccount, CreditPurchase, CreditReservation, RateLimit
+from database.schema.billing import (
+    AssistantCredit,
+    CreditAccount,
+    CreditPurchase,
+    CreditReservation,
+    CreditTransfer,
+    RateLimit,
+)
 from database.schema.catalogue import AiModel
 from database.schema.documents import Chunk, Document, DocumentVersion
 from database.schema.evals import EvalCase, EvalCaseSource, EvalResult, EvalRun
@@ -27,6 +34,7 @@ __all__ = [
     "AiModel",
     "AllowedOrigin",
     "Assistant",
+    "AssistantCredit",
     "AssistantMember",
     "AssistantVersion",
     "AssistantVersionDocument",
@@ -35,6 +43,7 @@ __all__ = [
     "CreditAccount",
     "CreditPurchase",
     "CreditReservation",
+    "CreditTransfer",
     "Document",
     "DocumentVersion",
     "EmailMessage",

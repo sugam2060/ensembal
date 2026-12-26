@@ -56,8 +56,7 @@ export function WorkspaceSettings({ workspace, models }: Props) {
           <dl className="grid gap-3 sm:grid-cols-2">
             <Setting label="Passages retrieved" value={draft.tuning.retrieval_top_k} />
             <Setting label="Passages kept after reranking" value={draft.tuning.rerank_top_n} />
-            <Setting label="Effort" value={draft.tuning.effort} />
-            <Setting label="Longest answer, in tokens" value={draft.tuning.max_answer_tokens} />
+            <Setting label="Longest answer, in words" value={draft.tuning.max_answer_words} />
           </dl>
         </FormSection>
       )}

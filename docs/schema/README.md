@@ -12,7 +12,7 @@ tenants ─┬─ memberships                      (user ids come from Better Au
          │              ├─ tickets                                            │
          │              └─ eval_cases ── eval_runs ── eval_results            │
          ├─ documents ── document_versions ── chunks ◀────────────────────────┘
-         └─ credit_accounts, credit_purchases, credit_reservations
+         └─ credit_accounts, assistant_credits, credit_transfers, credit_purchases, credit_reservations
 ```
 
 Two tables are not in the handoff list: `eval_case_sources` (expected sources for recall) and `rate_limits` (there is no Redis).
@@ -38,23 +38,20 @@ Two tables are not in the handoff list: `eval_case_sources` (expected sources fo
 - Recall@k counts a case as found when a retrieved chunk contains the stored quote.
 
 **Credits**
-The hold is one statement, so the row lock serialises parallel requests and they cannot overspend:
+The account row holds `balance_nanos` and `allocated_nanos`; `assistant_credits` holds each wallet. The hold is one statement on the wallet, so the row lock serialises parallel requests and they cannot overspend:
 
 ```sql
-UPDATE credit_accounts
-   SET reserved_nanos = reserved_nanos + :hold,
-       widget_day = :today,
-       widget_day_nanos = CASE WHEN widget_day = :today THEN widget_day_nanos ELSE 0 END
-                          + CASE WHEN :from_widget THEN :hold ELSE 0 END
- WHERE tenant_id = :tenant_id
-   AND balance_nanos - reserved_nanos >= :hold
-   AND (NOT :from_widget OR widget_daily_limit_nanos IS NULL
-        OR CASE WHEN widget_day = :today THEN widget_day_nanos ELSE 0 END + :hold
-           <= widget_daily_limit_nanos)
-RETURNING tenant_id;
+UPDATE assistant_credits
+   SET held_nanos = held_nanos + :amount, ...
+ WHERE tenant_id = :tenant_id AND assistant_id = :assistant_id
+   AND balance_nanos - held_nanos >= :amount
+   AND (NOT :widget OR widget_daily_limit_nanos IS NULL OR spent_today + :amount <= widget_daily_limit_nanos)
+RETURNING assistant_id;
 ```
 
-No row returned means refused. Settling first moves the reservation from `held` with `WHERE status = 'held'`, so it can happen only once, then adjusts the account in the same transaction.
+No row returned means refused. Settling locks the reservation and acts only if it is still `held`, so it happens once. It charges the account row, then the wallet, in one transaction. Both places that lock both rows take the account first.
+
+A trigger returns a deleted assistant's credit to the account and refuses the delete while a call is running.
 
 `balance_nanos` has no `CHECK`: if a real cost ever exceeded its hold, the true figure should be recorded, not rejected.
 

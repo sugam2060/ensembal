@@ -15,7 +15,7 @@ import database.schema  # noqa: F401  (registers the tables)
 from core.config import get_settings
 
 if context.config.config_file_name:
-    fileConfig(context.config.config_file_name)
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = SQLModel.metadata
 

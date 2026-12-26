@@ -1,10 +1,10 @@
 """The background worker process: `uv run python src/worker.py`."""
 
 import asyncio
-import logging
 import sys
 
-from mail.app import open_worker
+from core.logs import setup_logging
+from jobs import open_worker
 
 
 async def run() -> None:
@@ -14,7 +14,7 @@ async def run() -> None:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+    setup_logging()
     # psycopg cannot use Windows' default event loop.
     loop = asyncio.SelectorEventLoop if sys.platform == "win32" else None
     asyncio.run(run(), loop_factory=loop)

@@ -5,6 +5,10 @@ class AppError(Exception):
     status_code = 400
 
 
+class InsufficientCreditError(AppError):
+    status_code = 402
+
+
 class NotFoundError(AppError):
     """Also used when the caller may not know the thing exists."""
 

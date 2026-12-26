@@ -25,7 +25,7 @@ const DEFAULTS: CreateWorkspaceValues = {
   greeting: "Hi, how can I help?",
   position: "right",
   theme: { primary_color: "#5e6ad2" },
-  tuning: { retrieval_top_k: 20, rerank_top_n: 5, effort: "medium", max_answer_tokens: 2048 },
+  tuning: { retrieval_top_k: 20, rerank_top_n: 5, max_answer_words: 300 },
 };
 
 type Props = { tenantId: string; models: Model[] };
@@ -95,21 +95,11 @@ export function CreateWorkspaceForm({ tenantId, models }: Props) {
               label="Passages kept after reranking"
               hint="1 to 20"
             />
-            <SelectField
-              control={form.control}
-              name="tuning.effort"
-              label="Effort"
-              options={[
-                { value: "low", label: "Low: fastest and cheapest" },
-                { value: "medium", label: "Medium" },
-                { value: "high", label: "High: most thorough" },
-              ]}
-            />
             <NumberField
               control={form.control}
-              name="tuning.max_answer_tokens"
-              label="Longest answer, in tokens"
-              hint="1024 to 8192, thinking included"
+              name="tuning.max_answer_words"
+              label="Longest answer, in words"
+              hint="50 to 1500"
             />
           </div>
         </FormSection>

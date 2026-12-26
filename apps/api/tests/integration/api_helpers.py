@@ -14,8 +14,8 @@ from auth.schemas import CurrentUser
 from core.email import Mailer
 from database.db_engine import get_session_factory, set_tenant
 from database.schema import Assistant, AssistantMember, CreditAccount, Membership, Tenant
+from jobs import open_worker
 from mail import tasks
-from mail.app import open_worker
 from main import app
 
 ROLES = ("owner", "admin", "editor", "viewer", "unassigned", "stranger")

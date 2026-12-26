@@ -20,7 +20,7 @@ from tests.integration.api_helpers import World, running, seed_world
 from core.config import get_settings
 from core.email import Mailer
 from database.db_engine import get_session_factory
-from mail.app import open_worker
+from jobs import open_worker
 from mail.tasks import RETRIES
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("database")]
