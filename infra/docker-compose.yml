@@ -9,6 +9,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: support
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:-dashboard}
     ports:
       # Loopback only: these passwords are not secrets.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"

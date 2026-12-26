@@ -17,7 +17,7 @@ The full spec is [docs/handoff.md](docs/handoff.md). Read the section for the ar
 
 ## Current state
 
-Authentication and authorization are being built before Phase 1 (the user's choice). Step 1 of 3 (permissions in the API) is done; step 2 is Better Auth and minimal pages in `apps/dashboard`, step 3 is creating a workspace. Accounts are `tenants` and workspaces are `assistants` in code. See `docs/decisions/`.
+Authentication and authorization are being built before Phase 1 (the user's choice). Steps 1 (permissions in the API) and 2 (Better Auth and minimal pages in `apps/dashboard`) are done; step 3 is creating a workspace. Accounts are `tenants` and workspaces are `assistants` in code. See `docs/decisions/`.
 
 Phase 0, in progress. `apps/api` has a health check, the tables, three migrations and an async session. Postgres runs from `infra/docker-compose.yml`; migrations and tenant isolation tests pass against it. Still to do for Phase 0: one command that starts everything from a fresh clone, CI, `git init`.
 
@@ -40,6 +40,16 @@ uv run ruff check; uv run ruff format --check; uv run mypy; uv run pytest
 ```
 
 Add dependencies with `uv add`, never by hand-editing versions or using pip.
+
+Dashboard, run from `apps/dashboard` (first run: its README):
+
+```powershell
+npm run dev
+```
+
+```powershell
+npm run typecheck; npm run lint; npm run build
+```
 
 ## Code layout
 
