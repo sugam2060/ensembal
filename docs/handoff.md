@@ -1,60 +1,74 @@
 # Handoff: embeddable support assistant platform
 
-## 0. Where the project stands (26 December 2026)
+## 0. Where the project stands (27 December 2026)
 
 Read this first. Sections 1–7 are the spec; this section is the progress against it. Update it at the end of a session.
 
 ### Next step
 
-**First, the uncommitted work** (see below): commit it once I agree.
+1. **Stage D of publishing and the widget:** browser tests with the host page on another origin (blocked website, hostile styles, keyboard only, screen reader), then a last review. Until then the Phase 3 check is not met.
+2. **Try it with real models:** publish an assistant and chat on a website. Nothing in the widget path has run against a real model.
+3. **Finish Phase 1:** the "everything in the prompt" baseline, an eval report on a real company's documents, and 50 hand labels to check the judge.
 
-**Then Phase 1.** Ask me for two things before starting: the company whose public support documents to use, and the monthly model budget (before the first live API call).
+Ask me for the monthly model budget before making any live call yourself. No budget has been given.
+
+### Phases
+
+| Phase | State |
+|---|---|
+| 0: Skeleton | Built. CI is written but has never run: there is no GitHub remote. |
+| 1: One good assistant | Ingestion, retrieval, the support agent and evals are built. The baseline, the report on real documents and the hand labels are not done. |
+| 2: Tenants and credits | Built, with tests for forced RLS and 50 parallel holds. |
+| 3: Widget | Built. The end-to-end browser tests and the accessibility check are not done. |
+| 4: Dashboard | Mostly built. There is no page for reading visitors' conversations. |
+| 5: Launch | Not started. |
 
 ### Built
 
 | Area | State |
 |---|---|
-| Phase 0 | `docker compose up --build` starts everything. CI is written but has never run: there is no GitHub remote. |
-| Login | Better Auth: email and password with confirmation, password reset, Google. Google keys are set. A Google sign-in reached the database, but the page after it failed on the signing key (see below); **I have not yet confirmed it works since the fix.** |
-| Accounts and roles | Organizations (`tenants`), owner/admin/member, per-workspace editor/viewer, invitations with resend. |
-| Assistants | Create one with its first draft and a model from the catalogue. **Editing a draft is not built.** |
-| Dashboard | Registration, account and organization settings, members, collapsible shadcn sidebar. |
-| Email | Queue and worker, delivered through Resend, with HTML templates in `apps/api/src/mail/templates`. See [decision 0006](decisions/0006-email-queue.md). |
-| Not started | `ingestion`, `retrieval`, `assistant`, `evals`, `billing` and `widget` are empty packages. There is no `apps/widget` and no `docs/reference/`. |
+| Login and accounts | Better Auth (email and password, Google), organizations, owner/admin/member, per-assistant editor/viewer, invitations. A Google sign-in has not been confirmed since the signing key fix. |
+| Assistants | Create and edit, a model from the catalogue ([0007](decisions/0007-model-catalogue.md)), appearance of the widget. How documents are processed is set at creation only. |
+| Credits | Allocated to each assistant, held and settled around every model call ([0008](decisions/0008-credit-wallets.md)). |
+| Documents | PDF only. Parsed by LlamaParse, section-aware chunks with figure descriptions, changed pages only on a new version ([0010](decisions/0010-pdf-parsing.md), [0011](decisions/0011-chunking-and-vectors.md), [0013](decisions/0013-document-updates.md)). Files in Cloudflare R2 ([0012](decisions/0012-file-storage.md)). |
+| Retrieval and agent | Hybrid search reranked by Voyage, a LangGraph agent with citations and refusals, test search and test chat pages ([0014](decisions/0014-retrieval.md), [0015](decisions/0015-support-agent.md)). |
+| Evals | RAG and agent suites, generated or written cases, runs in the worker ([0016](decisions/0016-evals.md)). |
+| Publishing | Both suites at 90% with 20 or more approved cases each. Rollback and turn off ([0017](decisions/0017-publishing.md)). |
+| Widget | Sessions, streaming chat, short-term memory, contact form, limits, 30-day deletion ([0018](decisions/0018-widget-api.md)); loader and chat page in `apps/widget` ([0019](decisions/0019-widget.md)). How to embed it: [apps/widget/README.md](../apps/widget/README.md). |
 
-Login and roles (part of Phase 2) were built before Phase 1, by my choice. The tables for the whole schema exist, but nothing uses the document, evaluation, credit or widget tables yet. Section 3.8 refers to `docs/reference/credits.py`, which I have not added.
+### Where the code is
 
-### Uncommitted
+Branch `feat/auth-permissions`, latest feature commit `d46ceda`. Nothing is pushed.
 
-On branch `feat/auth-permissions`, nothing pushed. The email templates are committed (`cffbf13`). Not yet committed:
-- The model catalogue: `ai_models` (migration `0009`), `GET /v1/models`, and a model picker with prices on the new assistant form. See [decision 0007](decisions/0007-model-catalogue.md).
-- People now see "assistant" instead of "workspace". Code names and URLs still say workspace.
+At that commit: 659 API tests and 26 widget tests passed, with ruff, mypy and the dashboard and widget type checks.
 
-Checked: 220 API tests, migration down and up, dashboard typecheck and lint, and creating an assistant in a throwaway stack. Not checked: a real call to any model.
+### What has and has not met a real service
 
-### Running it with Docker
-
-- `docker compose up -d --build` at the root runs the database, migrations, Mailpit, API, worker and dashboard. This is how I run it now; the database is at migration `0009`.
-- Docker reads the root `.env`, not `apps/dashboard/.env.local`.
-- **Keep `BETTER_AUTH_SECRET` the same.** The signing key in `auth.jwks` is encrypted with it. After a change, sign-in ends on "A server error occurred" until the key is deleted (`delete from auth.jwks`, then restart the API and dashboard). Running from source needs the same value in `.env.local`.
-- To browse the data, connect any Postgres viewer to `127.0.0.1:5432`, database `support`, as `postgres`. It bypasses RLS, so local use only.
+- **Has:** evals and the test search page (run by me), partial parsing of a 3-page file, a write, read and delete against the R2 bucket, email through Resend.
+- **Has not:** the widget with a real model, including streaming, memory and summaries; a full document parse; the widget page in R2; Docker with the finished widget (the image was built once, before the last fixes).
+- The answering prompt changed for conversation history and greetings. Run the agent evals again; old runs are not marked as out of date.
 
 ### Running it from source (Windows)
 
-- Three processes: the API, the dashboard and **the worker** (`uv run python src/worker.py` in `apps/api`). Without the worker no email is sent.
-- Postgres and Mailpit: `docker compose -f infra/docker-compose.yml up -d --wait`. Stop the Docker stack first; both use ports 3000 and 8000.
-- **Email is real**, from source and in Docker: my `.env` files point at Resend. Do not register or invite made-up addresses; bounces hurt my domain. Tests never send real mail, but they use the same local database.
+- Three processes: the API, the dashboard and **the worker** (`uv run python src/worker.py` in `apps/api`). Without the worker no email is sent, and no document or eval run is processed. Restart it after changing code it runs.
+- Build the widget first (`npm ci`, then `npm run build` in `apps/widget`); the API serves the build.
+- Postgres and Mailpit: `docker compose -f infra/docker-compose.yml up -d --wait`. My local database is at migration `0017`. Or run everything with `docker compose up -d --build`; both use ports 3000 and 8000.
+- **Email is real**, from source and in Docker: my `.env` files point at Resend. Do not register or invite made-up addresses; bounces hurt my domain. Tests never send real mail, but they use the same database server (database `support_test`). Do not run two test runs at once.
 - Use `127.0.0.1`, not `localhost`, in database and SMTP settings: on this machine `localhost` adds about 2 seconds per connection.
-- Row-level security is defined in migrations `0003_security.py` and `0004_accounts_and_members.py`.
 - Do not read `.env` files. Settings are listed in the `.env.example` files.
 - Do not run `npm run build` while the dashboard dev server is running; it can break the dev server's generated types and routes.
+- Docker reads the root `.env`, not `apps/dashboard/.env.local`. **Keep `BETTER_AUTH_SECRET` the same** in both: the signing key in `auth.jwks` is encrypted with it. After a change, sign-in fails until the key is deleted (`delete from auth.jwks`, then restart the API and dashboard).
 
 ### Known gaps
 
-- Sign-up and password emails are limited per IP address, not per recipient.
-- The limit on invitations to one address is shared by all organizations.
-- Email links point to `localhost:3000` until the app is deployed.
-- "Sent" means the mail server accepted the email; bounces are not tracked.
+- Publishing needs 20 approved cases in each suite; my test assistant did not have them yet.
+- Voyage's free limit (3 requests a minute) will not survive real visitors.
+- A refusal can show for a moment in the widget: text streams before it is known that the model will refuse.
+- Contact-form emails and questions are not covered by the 30-day deletion.
+- The cap on replies being written is per API process.
+- Behind a proxy the API needs `--proxy-headers` with a trusted proxy, or all visitors share one rate limit.
+- Sign-up and password emails are limited per IP address, not per recipient. The limit on invitations to one address is shared by all organizations.
+- Email links point to `localhost:3000` until the app is deployed. "Sent" means the mail server accepted the email; bounces are not tracked.
 - If profile photos are ever shown to other users, restrict the image address to Google's host.
 
 ## 1. What we are building
@@ -147,7 +161,7 @@ Keep `ingestion`, `retrieval` and `evals` free of web and widget code. I may reu
 
 ### 3.2 Widget session flow
 
-1. The loader, on the host page, calls `POST /v1/widget/{publishable_key}/sessions`. The key is in the path because a CORS preflight request has no body, and the server needs the key to look up the allowed origins.
+1. The loader, on the host page, asks `GET /v1/widget/{publishable_key}/appearance` for the button's look, and when the chat is opened calls `POST /v1/widget/{publishable_key}/sessions`. The key is in the path because a CORS preflight request has no body, and the server needs the key to look up the allowed origins.
 2. The server compares `Origin` with the assistant's allowlist by exact match on scheme, host and port. It returns a session token valid for 15 minutes.
 3. The loader creates an iframe for `https://widget.<domain>/embed/{publishable_key}`. FastAPI serves this page with a `Content-Security-Policy: frame-ancestors` header built from the same allowlist.
 4. The loader sends the token with `postMessage`, using the exact widget origin as the target. The iframe checks both `event.source` and `event.origin`.
@@ -224,9 +238,9 @@ New tenants won't have test data, so generate draft cases from their documents. 
 **Measure:** retrieval recall at k, answer correctness (LLM judge), faithfulness to sources (LLM judge), refusal correctness, latency and cost.
 
 **A version may be published when:**
-1. It has at least 20 approved cases.
+1. Each suite (retrieval and agent) has at least 20 approved cases.
 2. Every `critical` case passes.
-3. The overall pass rate is at least 85%.
+3. The pass rate of each suite is at least 90% (first set at 85%, raised in decision 0017).
 4. The pass rate is no more than 5 points below the published version **on the same test set**. Re-run the published version if the cases have changed.
 
 Keep these numbers configurable. LLM results vary between runs, so do not block on any drop at all: with 20 cases, one failure is already 5 points.
@@ -280,7 +294,7 @@ Deployment, backups with a tested restore, alerts, a load test, one real website
 
 ## 6. Reference code
 
-`docs/reference/` holds a prototype of streaming and credits. It was run with langgraph 1.3.6, langchain 1.7.1 and langchain-anthropic 1.9.3, against a **mock** model server. It has never called the live API.
+`docs/reference/` is meant to hold a prototype of streaming and credits; it has not been added to the repository. It was run with langgraph 1.3.6, langchain 1.7.1 and langchain-anthropic 1.9.3, against a **mock** model server. It has never called the live API.
 
 - Use `astream(..., version="v2")`. `stream_events(version="v3")` is deprecated in that LangGraph version.
 - `thinking={"type": "adaptive", "display": "summarized"}` is only needed if we display thinking, which the widget does not.
