@@ -44,7 +44,7 @@ export default async function Members({ params }: PageProps<"/accounts/[tenantId
     <HydrationBoundary state={dehydrate(queryClient)}>
       <PageHeader
         title="Members"
-        description="Owners and admins reach every workspace. Members reach only theirs."
+        description="Owners and admins reach every assistant. Members reach only theirs."
         action={<InviteDialog tenantId={account.id} workspaces={workspaces} isOwner={isOwner} />}
       />
       <MemberList tenantId={account.id} workspaces={workspaces} isOwner={isOwner} />

@@ -74,6 +74,11 @@ Migration 0006 lets the app update `memberships.name`, so a rename reaches the m
 - Procrastinate's tables come from a copy of its schema, so an applied migration never changes. Upgrading the library means adding its SQL upgrade scripts as new migrations. `alembic check` ignores `procrastinate_*`.
 - See [decision 0006](../decisions/0006-email-queue.md).
 
+## Model catalogue (migration 0009)
+
+- `ai_models` belongs to no account: no `tenant_id`, no RLS, `SELECT` only for the app roles. `assistant_versions.model` references it.
+- See [decision 0007](../decisions/0007-model-catalogue.md).
+
 ## Product choices for you
 
 I picked a default for each.

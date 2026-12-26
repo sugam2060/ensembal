@@ -10,14 +10,14 @@ The full spec is [docs/handoff.md](docs/handoff.md). Read the section for the ar
 
 - Phases 0–5 are in handoff section 5. Finish one, show it meets its checks, then stop for review.
 - Tables are SQLModel classes in `apps/api/src/database/schema/`, changed only through Alembic migrations. Reasoning: [docs/schema/README.md](docs/schema/README.md).
-- Ask before adding anything from "Not in version 1": native mobile SDKs, website crawling, payments, live human chat, semantic caching, fine-tuning, multiple model providers, Kubernetes, microservices, Redis, a separate vector database.
+- Ask before adding anything from "Not in version 1": native mobile SDKs, website crawling, payments, live human chat, semantic caching, fine-tuning, model providers beyond Anthropic and OpenAI, Kubernetes, microservices, Redis, a separate vector database.
 - Check current docs and versions before installing. If a choice in the spec is outdated or doesn't work, say so before replacing it.
 - Ask for the monthly model budget before the first live API call, the Phase 1 company before Phase 1, and the real website before Phase 3.
 - Record each important decision as a short file in `docs/decisions/` (context, choice, why, what was rejected).
 
 ## Current state
 
-Authentication and authorization were built before Phase 1 (the user's choice), and all three steps are done: permissions in the API, login and pages in `apps/dashboard`, and creating a workspace (with its first draft; editing a draft is not built). Accounts are `tenants` and workspaces are `assistants` in code. See `docs/decisions/`.
+Authentication and authorization were built before Phase 1 (the user's choice), and all three steps are done: permissions in the API, login and pages in `apps/dashboard`, and creating a workspace (with its first draft; editing a draft is not built). Accounts are `tenants` and workspaces are `assistants` in code; people see "assistant". The model is picked from the global `ai_models` table (`docs/decisions/0007-model-catalogue.md`). See `docs/decisions/`.
 
 Email goes through a Procrastinate queue: call `queue_email()` with a template from `apps/api/src/mail/templates`, never SMTP from a request (`docs/decisions/0006-email-queue.md`). Real delivery needs Resend settings from the user.
 
@@ -88,4 +88,4 @@ npm run typecheck; npm run lint; npm run build
 
 ## Stack
 
-Python 3.12+, FastAPI, Pydantic, SQLModel on async SQLAlchemy (asyncpg), Alembic, Procrastinate, LangChain `ChatAnthropic` (`claude-sonnet-5-6`), LangGraph, Postgres + pgvector, Next.js and Vite with strict TypeScript, Better Auth, Langfuse.
+Python 3.12+, FastAPI, Pydantic, SQLModel on async SQLAlchemy (asyncpg), Alembic, Procrastinate, LangChain `ChatAnthropic` or `ChatOpenAI` (model per assistant, default `claude-sonnet-5-6`), LangGraph, Postgres + pgvector, Next.js and Vite with strict TypeScript, Better Auth, Langfuse.

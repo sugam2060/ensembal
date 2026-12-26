@@ -36,8 +36,8 @@ export function MemberActions({ tenantId, member, isOwner }: Props) {
           title={member.role === "admin" ? `Make ${name} a member?` : `Make ${name} an admin?`}
           description={
             member.role === "admin"
-              ? "They will reach no workspaces until you grant them again."
-              : "Admins reach every workspace and can invite and remove members."
+              ? "They will reach no assistants until you grant them again."
+              : "Admins reach every assistant and can invite and remove members."
           }
           confirm="Change role"
           onConfirm={() =>

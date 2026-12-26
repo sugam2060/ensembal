@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from catalogue.router import router as catalogue_router
 from health.router import router as health_router
 from invitations.router import router as invitations_router
 from members.router import router as members_router
@@ -13,6 +14,7 @@ from workspaces.router import router as workspaces_router
 def register_modules(app: FastAPI) -> None:
     for router in (
         health_router,
+        catalogue_router,
         tenants_router,
         me_router,
         workspaces_router,

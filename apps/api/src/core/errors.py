@@ -19,5 +19,9 @@ class ConflictError(AppError):
     status_code = 409
 
 
+class InvalidInputError(AppError):
+    status_code = 422
+
+
 class TooManyRequestsError(AppError):
     status_code = 429

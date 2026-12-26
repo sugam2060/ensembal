@@ -29,7 +29,7 @@ export function AppSidebar({ account, user }: { account: Account; user: MenuUser
   const base = `/accounts/${account.id}`;
   const links = [
     {
-      label: "Workspaces",
+      label: "Assistants",
       href: base,
       icon: LuLayoutGrid,
       active: path === base || path.startsWith(`${base}/workspaces`),

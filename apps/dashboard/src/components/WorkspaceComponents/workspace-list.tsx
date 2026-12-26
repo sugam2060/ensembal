@@ -21,10 +21,10 @@ export function WorkspaceList({ tenantId, role }: { tenantId: string; role: Acco
   if (workspaces.isError) return <LoadError onRetry={() => void workspaces.refetch()} />;
   if (workspaces.data.length === 0) {
     return (
-      <EmptyState icon={LuLayoutGrid} title="No workspaces yet">
+      <EmptyState icon={LuLayoutGrid} title="No assistants yet">
         {role === "member"
           ? "Ask an owner or admin for access."
-          : "A workspace holds one assistant and its documents."}
+          : "An assistant answers questions from its own documents."}
       </EmptyState>
     );
   }

@@ -12,20 +12,25 @@ import { TextField } from "@/components/shared/text-field";
 import { TextareaField } from "@/components/shared/textarea-field";
 import { Form } from "@/components/ui/form";
 import { FormSection } from "@/components/WorkspaceComponents/form-section";
+import { ModelField } from "@/components/WorkspaceComponents/model-field";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { queryKeys } from "@/lib/query/keys";
+import type { Model } from "@/types/model/model";
 import { createWorkspaceSchema, type CreateWorkspaceValues } from "@/types/workspace/workspace";
 
 const DEFAULTS: CreateWorkspaceValues = {
   name: "",
   instructions: "",
+  model: "claude-sonnet-5-6", // the API's default (ANSWER_MODEL)
   greeting: "Hi, how can I help?",
   position: "right",
   theme: { primary_color: "#5e6ad2" },
   tuning: { retrieval_top_k: 20, rerank_top_n: 5, effort: "medium", max_answer_tokens: 2048 },
 };
 
-export function CreateWorkspaceForm({ tenantId }: { tenantId: string }) {
+type Props = { tenantId: string; models: Model[] };
+
+export function CreateWorkspaceForm({ tenantId, models }: Props) {
   const router = useRouter();
   const form = useForm<CreateWorkspaceValues>({
     resolver: zodResolver(createWorkspaceSchema),
@@ -34,7 +39,7 @@ export function CreateWorkspaceForm({ tenantId }: { tenantId: string }) {
   const create = useApiMutation(
     (values: CreateWorkspaceValues) => createWorkspace(tenantId, values),
     {
-      success: "Workspace created",
+      success: "Assistant created",
       invalidate: queryKeys.workspaces(tenantId),
       onSuccess: ({ id }) => router.push(`/accounts/${tenantId}/workspaces/${id}`),
     },
@@ -44,6 +49,7 @@ export function CreateWorkspaceForm({ tenantId }: { tenantId: string }) {
       <form noValidate onSubmit={form.handleSubmit((values) => create.mutate(values))}>
         <FormSection title="Assistant" description="What it is called and how it should answer.">
           <TextField control={form.control} name="name" label="Name" />
+          <ModelField control={form.control} name="model" models={models} />
           <TextareaField
             control={form.control}
             name="instructions"
@@ -108,7 +114,7 @@ export function CreateWorkspaceForm({ tenantId }: { tenantId: string }) {
           </div>
         </FormSection>
         <div className="px-6 py-4">
-          <SubmitButton pending={create.isPending}>Create workspace</SubmitButton>
+          <SubmitButton pending={create.isPending}>Create assistant</SubmitButton>
         </div>
       </form>
     </Form>

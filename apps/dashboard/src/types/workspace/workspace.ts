@@ -47,8 +47,9 @@ export const workspaceDetailSchema = workspaceSchema.extend({
 
 /** The same limits as the API (apps/api/src/workspaces/schemas.py). */
 export const createWorkspaceSchema = z.object({
-  name: z.string().trim().min(1, "Name the workspace").max(200),
+  name: z.string().trim().min(1, "Name the assistant").max(200),
   instructions: z.string().max(20000, "At most 20000 characters"),
+  model: z.string().min(1, "Choose a model"),
   greeting: z.string().max(500, "At most 500 characters"),
   position: positionSchema,
   theme: themeSchema,

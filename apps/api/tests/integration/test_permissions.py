@@ -41,6 +41,7 @@ NOT_ACCOUNT_SCOPED = {
     ("POST", "/v1/tenants"),
     ("GET", "/v1/tenants"),
     ("POST", "/v1/invitations/accept"),
+    ("GET", "/v1/models"),  # covered in test_catalogue.py
 }
 
 

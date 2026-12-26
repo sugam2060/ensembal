@@ -76,11 +76,11 @@ async def get_workspace_access(assistant_id: UUID, access: MemberAccess) -> Work
     """Read access to one workspace. No access and no such workspace look the same."""
     can_edit = access.role in MANAGERS
     if not await assistant_exists(access.session, assistant_id):
-        raise NotFoundError("workspace not found")
+        raise NotFoundError("assistant not found")
     if not can_edit:
         role = await find_workspace_role(access.session, assistant_id, access.user.id)
         if role is None:
-            raise NotFoundError("workspace not found")
+            raise NotFoundError("assistant not found")
         can_edit = role == "editor"
     return WorkspaceAccess(
         access.session, access.user, access.tenant_id, access.role, assistant_id, can_edit
@@ -92,7 +92,7 @@ ViewerAccess = Annotated[WorkspaceAccess, Depends(get_workspace_access)]
 
 def require_editor(access: ViewerAccess) -> WorkspaceAccess:
     if not access.can_edit:
-        raise ForbiddenError("you have read-only access to this workspace")
+        raise ForbiddenError("you have read-only access to this assistant")
     return access
 
 

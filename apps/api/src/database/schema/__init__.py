@@ -2,6 +2,7 @@
 
 from database.schema.assistants import Assistant, AssistantVersion, AssistantVersionDocument
 from database.schema.billing import CreditAccount, CreditPurchase, CreditReservation, RateLimit
+from database.schema.catalogue import AiModel
 from database.schema.documents import Chunk, Document, DocumentVersion
 from database.schema.evals import EvalCase, EvalCaseSource, EvalResult, EvalRun
 from database.schema.mail import EmailMessage
@@ -23,6 +24,7 @@ from database.schema.widget import (
 )
 
 __all__ = [
+    "AiModel",
     "AllowedOrigin",
     "Assistant",
     "AssistantMember",

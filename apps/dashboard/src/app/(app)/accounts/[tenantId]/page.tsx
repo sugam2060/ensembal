@@ -25,14 +25,14 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[tena
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
       <PageHeader
-        title="Workspaces"
+        title="Assistants"
         description={`Your role: ${account.role}`}
         action={
           account.role === "member" ? undefined : (
             <Button asChild>
               <Link href={`/accounts/${account.id}/workspaces/new`}>
                 <LuPlus aria-hidden="true" />
-                New workspace
+                New assistant
               </Link>
             </Button>
           )

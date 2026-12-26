@@ -1,6 +1,7 @@
 from typing import cast
 
 from auth.schemas import MANAGERS, Access, WorkspaceAccess
+from catalogue.service import CatalogueService
 from core.errors import NotFoundError
 from database.schema import Assistant, AssistantVersion
 from workspaces.repository import all_workspaces, assigned_workspaces, draft_of
@@ -36,12 +37,15 @@ def detail(
 
 
 class WorkspaceService:
-    def __init__(self, answer_model: str) -> None:
+    def __init__(self, answer_model: str, catalogue: CatalogueService) -> None:
         self.answer_model = answer_model
+        self.catalogue = catalogue
 
     async def create(self, access: Access, data: WorkspaceCreate) -> WorkspaceDetail:
         """A workspace starts with one draft. Nothing is published until it passes evals."""
         session = access.session
+        model = data.model or self.answer_model
+        await self.catalogue.require_active(session, model)
         assistant = Assistant(
             tenant_id=access.tenant_id,
             name=data.name,
@@ -56,7 +60,7 @@ class WorkspaceService:
             assistant_id=assistant.id,
             number=1,
             instructions=data.instructions,
-            model=self.answer_model,
+            model=model,
             retrieval_settings=data.tuning.model_dump(),
         )
         session.add(version)
@@ -79,6 +83,6 @@ class WorkspaceService:
     async def get(self, access: WorkspaceAccess) -> WorkspaceDetail:
         assistant = await access.session.get(Assistant, access.assistant_id)
         if assistant is None:
-            raise NotFoundError("workspace not found")
+            raise NotFoundError("assistant not found")
         draft = await draft_of(access.session, access.assistant_id)
         return detail(assistant, draft, can_edit=access.can_edit)

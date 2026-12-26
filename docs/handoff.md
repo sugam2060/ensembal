@@ -17,7 +17,7 @@ Read this first. Sections 1–7 are the spec; this section is the progress again
 | Phase 0 | `docker compose up --build` starts everything. CI is written but has never run: there is no GitHub remote. |
 | Login | Better Auth: email and password with confirmation, password reset, Google. Google keys are set. A Google sign-in reached the database, but the page after it failed on the signing key (see below); **I have not yet confirmed it works since the fix.** |
 | Accounts and roles | Organizations (`tenants`), owner/admin/member, per-workspace editor/viewer, invitations with resend. |
-| Workspaces | Create a workspace (`assistants`) with its first draft. **Editing a draft is not built.** |
+| Assistants | Create one with its first draft and a model from the catalogue. **Editing a draft is not built.** |
 | Dashboard | Registration, account and organization settings, members, collapsible shadcn sidebar. |
 | Email | Queue and worker, delivered through Resend, with HTML templates in `apps/api/src/mail/templates`. See [decision 0006](decisions/0006-email-queue.md). |
 | Not started | `ingestion`, `retrieval`, `assistant`, `evals`, `billing` and `widget` are empty packages. There is no `apps/widget` and no `docs/reference/`. |
@@ -26,16 +26,15 @@ Login and roles (part of Phase 2) were built before Phase 1, by my choice. The t
 
 ### Uncommitted
 
-On branch `feat/auth-permissions`, nothing pushed:
-- Every email is now sent from an HTML template with a plain-text copy. The worker renders it; `queue_email()` takes a template name and its values (migration `0008`, `jinja2` added).
-- New emails: "Your password was changed", plus templates for invitations and "You already have a login". The root `template/` folder moved to `apps/api/src/mail/templates`.
-- This handoff and the email docs.
+On branch `feat/auth-permissions`, nothing pushed. The email templates are committed (`cffbf13`). Not yet committed:
+- The model catalogue: `ai_models` (migration `0009`), `GET /v1/models`, and a model picker with prices on the new assistant form. See [decision 0007](decisions/0007-model-catalogue.md).
+- People now see "assistant" instead of "workspace". Code names and URLs still say workspace.
 
-Checked: 214 API tests, migration up, down and up, dashboard typecheck and lint, and the four login emails in a throwaway stack. Not checked: how they look in Gmail or Outlook.
+Checked: 220 API tests, migration down and up, dashboard typecheck and lint, and creating an assistant in a throwaway stack. Not checked: a real call to any model.
 
 ### Running it with Docker
 
-- `docker compose up -d --build` at the root runs the database, migrations, Mailpit, API, worker and dashboard. This is how I run it now; the database is at migration `0008`.
+- `docker compose up -d --build` at the root runs the database, migrations, Mailpit, API, worker and dashboard. This is how I run it now; the database is at migration `0009`.
 - Docker reads the root `.env`, not `apps/dashboard/.env.local`.
 - **Keep `BETTER_AUTH_SECRET` the same.** The signing key in `auth.jwks` is encrypted with it. After a change, sign-in ends on "A server error occurred" until the key is deleted (`delete from auth.jwks`, then restart the API and dashboard). Running from source needs the same value in `.env.local`.
 - To browse the data, connect any Postgres viewer to `127.0.0.1:5432`, database `support`, as `postgres`. It bypasses RLS, so local use only.
@@ -84,7 +83,7 @@ A platform where a business creates a support assistant from its own documents, 
 
 ### Not in version 1
 
-Native mobile SDKs, website crawling, payments, live human chat, semantic caching, fine-tuning, multiple model providers, Kubernetes, microservices, Redis, a separate vector database. Do not add these without asking me.
+Native mobile SDKs, website crawling, payments, live human chat, semantic caching, fine-tuning, model providers beyond Anthropic and OpenAI (added in decision 0007), Kubernetes, microservices, Redis, a separate vector database. Do not add these without asking me.
 
 ## 2. Architecture
 
@@ -105,7 +104,7 @@ Host website                    widget.<domain>              app.<domain>
 |---|---|---|
 | Backend and worker | Python 3.12+, FastAPI, Pydantic, SQLAlchemy async, Alembic | One codebase, two processes |
 | Job queue | Procrastinate (runs on Postgres) | Avoids running Redis for a small workload |
-| LLM | LangChain with `ChatAnthropic`, model `claude-sonnet-5-6` | Matches the reference code |
+| LLM | LangChain with `ChatAnthropic` or `ChatOpenAI`; the model is chosen per assistant from `ai_models`, default `claude-sonnet-5-6` | [Decision 0007](decisions/0007-model-catalogue.md) |
 | Flow | A small LangGraph graph | Leaves room for tools later |
 | Database | Postgres with pgvector | Vectors, tenant rules and billing in one transaction |
 | Dashboard | Next.js, strict TypeScript | |

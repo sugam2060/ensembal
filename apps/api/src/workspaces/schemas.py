@@ -41,6 +41,8 @@ class WorkspaceCreate(Input):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=NO_NUL)
     ]
     instructions: str = Field(default="", max_length=20000, pattern=NO_NUL)
+    # A model_id from the catalogue. Left out, the configured default is used.
+    model: str | None = Field(default=None, max_length=100, pattern=NO_NUL)
     greeting: str = Field(default="", max_length=500, pattern=NO_NUL)
     position: Position = "right"
     theme: Theme = Field(default_factory=Theme)

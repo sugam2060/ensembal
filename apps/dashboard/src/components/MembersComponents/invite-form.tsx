@@ -63,8 +63,8 @@ export function InviteForm({ tenantId, workspaces, isOwner, onSent }: Props) {
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  <SelectItem value="member">Member, only chosen workspaces</SelectItem>
-                  {isOwner && <SelectItem value="admin">Admin, every workspace</SelectItem>}
+                  <SelectItem value="member">Member, only chosen assistants</SelectItem>
+                  {isOwner && <SelectItem value="admin">Admin, every assistant</SelectItem>}
                 </SelectContent>
               </Select>
               <FormMessage />

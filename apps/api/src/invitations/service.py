@@ -66,7 +66,7 @@ class InvitationService:
             raise ConflictError("this person is already a member")
         wanted = [g.assistant_id for g in data.workspaces]
         if set(wanted) != await repository.existing_assistants(session, wanted):
-            raise NotFoundError("workspace not found")
+            raise NotFoundError("assistant not found")
 
         token = secrets.token_urlsafe(32)
         link = f"{settings.dashboard_url.rstrip('/')}/invite/{token}"

@@ -81,7 +81,7 @@ class AssistantVersion(SQLModel, table=True):
     number: int = Field(sa_type=Integer)
     status: str | None = db_default("'draft'", Text)
     instructions: str = text_field()
-    model: str = text_field()
+    model: str = text_field(foreign_key="ai_models.model_id")
     retrieval_settings: dict[str, Any] = Field(sa_type=JSONB)
     created_at: datetime | None = now_on_insert()
     frozen_at: datetime | None = timestamp()

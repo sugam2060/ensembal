@@ -62,7 +62,7 @@ class MemberService:
     ) -> None:
         member = await self._get(access, user_id)
         if member.role != "member":
-            raise ConflictError("owners and admins already have every workspace")
+            raise ConflictError("owners and admins already have every assistant")
         row = await access.session.get(AssistantMember, (access.assistant_id, user_id))
         if row is None:
             row = AssistantMember(

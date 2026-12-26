@@ -7,6 +7,7 @@ import { WorkspaceSettings } from "@/components/WorkspaceComponents/workspace-se
 import { read } from "@/lib/api";
 import { apiPath } from "@/lib/api-path";
 import { requireSession } from "@/lib/session";
+import { modelListSchema } from "@/types/model/model";
 import { workspaceDetailSchema } from "@/types/workspace/workspace";
 
 type Props = PageProps<"/accounts/[tenantId]/workspaces/[workspaceId]">;
@@ -18,21 +19,22 @@ export default async function WorkspacePage({ params }: Props) {
     apiPath`/v1/tenants/${tenantId}/assistants/${workspaceId}`,
     workspaceDetailSchema,
   );
+  const models = await read("/v1/models", modelListSchema);
   return (
     <>
       <PageHeader
         title={workspace.name}
-        description={workspace.can_edit ? "You can edit this workspace" : "You have read-only access"}
+        description={workspace.can_edit ? "You can edit this assistant" : "You have read-only access"}
         action={
           <Button asChild variant="ghost">
             <Link href={`/accounts/${tenantId}`}>
               <LuArrowLeft aria-hidden="true" />
-              All workspaces
+              All assistants
             </Link>
           </Button>
         }
       />
-      <WorkspaceSettings workspace={workspace} />
+      <WorkspaceSettings workspace={workspace} models={models} />
     </>
   );
 }

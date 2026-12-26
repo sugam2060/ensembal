@@ -1,4 +1,5 @@
 import { FormSection } from "@/components/WorkspaceComponents/form-section";
+import { describePrice, type Model } from "@/types/model/model";
 import type { WorkspaceDetail } from "@/types/workspace/workspace";
 
 function Setting({ label, value }: { label: string; value: string | number }) {
@@ -11,8 +12,12 @@ function Setting({ label, value }: { label: string; value: string | number }) {
 }
 
 /** Read only: editing a draft is not built yet. */
-export function WorkspaceSettings({ workspace }: { workspace: WorkspaceDetail }) {
+type Props = { workspace: WorkspaceDetail; models: Model[] };
+
+export function WorkspaceSettings({ workspace, models }: Props) {
   const { draft, greeting, position, theme } = workspace;
+  // A retired model is no longer listed: its id is still worth showing.
+  const model = models.find((m) => m.model_id === draft?.model);
   return (
     <>
       {draft && (
@@ -22,7 +27,10 @@ export function WorkspaceSettings({ workspace }: { workspace: WorkspaceDetail })
         >
           <dl className="space-y-3">
             <Setting label="Instructions" value={draft.instructions} />
-            <Setting label="Model" value={draft.model} />
+            <Setting
+              label="Model"
+              value={model ? `${model.display_name} (${describePrice(model)})` : draft.model}
+            />
           </dl>
         </FormSection>
       )}

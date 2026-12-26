@@ -76,7 +76,7 @@ async def seed() -> Seeded:
             assistant_id=assistant.id,
             number=1,
             instructions="Be helpful",
-            model="test-model",
+            model="claude-sonnet-5-6",
             retrieval_settings={},
         )
         document_version = DocumentVersion(
