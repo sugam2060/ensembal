@@ -6,35 +6,47 @@ Read this first. Sections 1–7 are the spec; this section is the progress again
 
 ### Next step
 
-**Phase 1.** Ask me for two things before starting: the company whose public support documents to use, and the monthly model budget (before the first live API call).
+**First, the uncommitted work** (see below): commit it once I agree.
+
+**Then Phase 1.** Ask me for two things before starting: the company whose public support documents to use, and the monthly model budget (before the first live API call).
 
 ### Built
 
 | Area | State |
 |---|---|
 | Phase 0 | `docker compose up --build` starts everything. CI is written but has never run: there is no GitHub remote. |
-| Login | Better Auth: email and password with confirmation, password reset, Google. **Real Google sign-in has never been tested** (no OAuth client yet). |
+| Login | Better Auth: email and password with confirmation, password reset, Google. Google keys are set. A Google sign-in reached the database, but the page after it failed on the signing key (see below); **I have not yet confirmed it works since the fix.** |
 | Accounts and roles | Organizations (`tenants`), owner/admin/member, per-workspace editor/viewer, invitations with resend. |
 | Workspaces | Create a workspace (`assistants`) with its first draft. **Editing a draft is not built.** |
 | Dashboard | Registration, account and organization settings, members, collapsible shadcn sidebar. |
-| Email | Queue and worker, delivered through Resend. See [decision 0006](decisions/0006-email-queue.md). |
+| Email | Queue and worker, delivered through Resend, with HTML templates in `apps/api/src/mail/templates`. See [decision 0006](decisions/0006-email-queue.md). |
 | Not started | `ingestion`, `retrieval`, `assistant`, `evals`, `billing` and `widget` are empty packages. There is no `apps/widget` and no `docs/reference/`. |
 
 Login and roles (part of Phase 2) were built before Phase 1, by my choice. The tables for the whole schema exist, but nothing uses the document, evaluation, credit or widget tables yet. Section 3.8 refers to `docs/reference/credits.py`, which I have not added.
 
-### Not wired in yet
+### Uncommitted
 
-Committed on `feat/auth-permissions`, nothing pushed:
-- `template/`: three HTML email templates (confirm email, forgot password, password changed). **The app does not use them**; it still sends plain text.
+On branch `feat/auth-permissions`, nothing pushed:
+- Every email is now sent from an HTML template with a plain-text copy. The worker renders it; `queue_email()` takes a template name and its values (migration `0008`, `jinja2` added).
+- New emails: "Your password was changed", plus templates for invitations and "You already have a login". The root `template/` folder moved to `apps/api/src/mail/templates`.
+- This handoff and the email docs.
 
-Offered and not yet answered: wire the templates in. That needs an HTML body in `queue_email()` (a migration), a password-changed email, which does not exist today, and a fourth template for invitations.
+Checked: 214 API tests, migration up, down and up, dashboard typecheck and lint, and the four login emails in a throwaway stack. Not checked: how they look in Gmail or Outlook.
+
+### Running it with Docker
+
+- `docker compose up -d --build` at the root runs the database, migrations, Mailpit, API, worker and dashboard. This is how I run it now; the database is at migration `0008`.
+- Docker reads the root `.env`, not `apps/dashboard/.env.local`.
+- **Keep `BETTER_AUTH_SECRET` the same.** The signing key in `auth.jwks` is encrypted with it. After a change, sign-in ends on "A server error occurred" until the key is deleted (`delete from auth.jwks`, then restart the API and dashboard). Running from source needs the same value in `.env.local`.
+- To browse the data, connect any Postgres viewer to `127.0.0.1:5432`, database `support`, as `postgres`. It bypasses RLS, so local use only.
 
 ### Running it from source (Windows)
 
 - Three processes: the API, the dashboard and **the worker** (`uv run python src/worker.py` in `apps/api`). Without the worker no email is sent.
-- Postgres and Mailpit: `docker compose -f infra/docker-compose.yml up -d --wait`. The local database was emptied on 26 December 2026, so register again.
-- **Email is real:** my `.env` files point at Resend. Do not register or invite made-up addresses; bounces hurt my domain. Tests never send real mail.
+- Postgres and Mailpit: `docker compose -f infra/docker-compose.yml up -d --wait`. Stop the Docker stack first; both use ports 3000 and 8000.
+- **Email is real**, from source and in Docker: my `.env` files point at Resend. Do not register or invite made-up addresses; bounces hurt my domain. Tests never send real mail, but they use the same local database.
 - Use `127.0.0.1`, not `localhost`, in database and SMTP settings: on this machine `localhost` adds about 2 seconds per connection.
+- Row-level security is defined in migrations `0003_security.py` and `0004_accounts_and_members.py`.
 - Do not read `.env` files. Settings are listed in the `.env.example` files.
 - Do not run `npm run build` while the dashboard dev server is running; it can break the dev server's generated types and routes.
 

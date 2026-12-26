@@ -69,7 +69,7 @@ Migration 0006 lets the app update `memberships.name`, so a rename reaches the m
 
 ## Email queue (migration 0007)
 
-- `email_messages` has no `tenant_id`, because sign-up and password emails belong to no account. It has no RLS; instead the app role may read only `id` and `status`, and everything else goes through four functions owned by `app_definer`. Reading a body, recording an attempt and purging are granted to `app_worker` alone, which also holds the only grants on the queue tables. The worker logs in as `worker`, separately from the API.
+- `email_messages` has no `tenant_id`, because sign-up and password emails belong to no account. It has no RLS; instead the app role may read only `id` and `status`, and everything else goes through four functions owned by `app_definer`. Reading a waiting email, recording an attempt and purging are granted to `app_worker` alone, which also holds the only grants on the queue tables. The worker logs in as `worker`, separately from the API.
 - `queue_email()` is how both the API and the dashboard send: it stores the message and defers the job in the caller's transaction, so an invitation and its email are saved together or not at all.
 - Procrastinate's tables come from a copy of its schema, so an applied migration never changes. Upgrading the library means adding its SQL upgrade scripts as new migrations. `alembic check` ignores `procrastinate_*`.
 - See [decision 0006](../decisions/0006-email-queue.md).

@@ -7,16 +7,19 @@ emails were sent without waiting and lost if sending failed.
 
 ## Choice
 
-- A request only calls `queue_email()`, which stores the message and defers a Procrastinate job in
-  the caller's transaction. A worker process sends it.
+- A request only calls `queue_email()` with a template name and its values. It stores them and
+  defers a Procrastinate job in the caller's transaction. A worker process sends it.
+- The worker renders the Jinja templates in `apps/api/src/mail/templates` as HTML with a plain-text
+  copy. Both apps share one design, values are escaped, and whoever can call the function can only
+  send one of our emails, not their own words.
 - Both apps use that function, so retries and failure handling exist once.
 - 6 attempts over about an hour. Only a 5xx refusal of the recipient gives up at once. A refused
   login or sender is our own setting, and can be fixed while the email waits.
 - The worker has its own database login, a member of `app_worker`. Only it can read a waiting
-  body or touch the queue. With the API's login, SQL injection could otherwise have read a
+  email's values or touch the queue. With the API's login, SQL injection could otherwise have read a
   password reset link before it was sent. The API can only add an email and see its status.
 - The job carries only the email's id, since job arguments are logged.
-- The body holds a secret link. It is cleared once the email is sent or given up, and the row is
+- The values hold a secret link. They are cleared once the email is sent or given up, and the row is
   deleted after 7 days.
 - Delivery is through SMTP, so the provider (Mailpit locally, Resend for real) is configuration.
 

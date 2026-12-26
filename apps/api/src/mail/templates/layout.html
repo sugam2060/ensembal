@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Your password was changed</title>
+  <title>{% block subject %}{% endblock %}</title>
   <style>
     @media only screen and (max-width: 520px) {
       .card { padding: 28px 22px !important; }
@@ -14,7 +14,7 @@
 </head>
 <body style="margin: 0; padding: 0; background-color: #f4f4f6;">
   <!-- Shown by inboxes next to the subject, not in the opened email. -->
-  <div style="display: none; max-height: 0; overflow: hidden; opacity: 0;">The password for your login was just changed.</div>
+  <div style="display: none; max-height: 0; overflow: hidden; opacity: 0;">{% block preview %}{% endblock %}</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f4f4f6;">
     <tr>
       <td align="center" style="padding: 32px 16px;">
@@ -32,24 +32,24 @@
           </tr>
           <tr>
             <td class="card" bgcolor="#ffffff" style="padding: 36px 36px 32px; border: 1px solid #e6e6ea; border-radius: 10px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1b1c1f;">
-              <h1 style="margin: 0 0 12px; font-size: 22px; line-height: 30px; font-weight: 600;">Your password was changed</h1>
-              <p style="margin: 0 0 24px; font-size: 15px; line-height: 24px;">The password for your login was changed, and other sessions were signed out. If you made this change, there is nothing more to do.</p>
+              <h1 style="margin: 0 0 12px; font-size: 22px; line-height: 30px; font-weight: 600;">{% block heading %}{% endblock %}</h1>
+              <p style="margin: 0 0 24px; font-size: 15px; line-height: 24px;">{% block intro %}{% endblock %}</p>
               <table role="presentation" class="button" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="center" bgcolor="#5e6ad2" style="border-radius: 8px;">
-                    <a href="{{forgot_password_url}}" style="display: inline-block; padding: 12px 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none;">This was not me</a>
+                    <a href="{{ url }}" style="display: inline-block; padding: 12px 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none;">{% block button %}{% endblock %}</a>
                   </td>
                 </tr>
               </table>
-              <p style="margin: 24px 0 0; font-size: 14px; line-height: 22px; color: #646870;">If you did not change it, use the button to choose a new password now.</p>
+              <p style="margin: 24px 0 0; font-size: 14px; line-height: 22px; color: #646870;">{% block note %}{% endblock %}</p>
               <p style="margin: 24px 0 0; padding-top: 20px; border-top: 1px solid #e6e6ea; font-size: 13px; line-height: 20px; color: #646870;">
                 If the button does not work, copy this link into your browser:<br>
-                <a href="{{forgot_password_url}}" style="color: #4a53c0; word-break: break-all;">{{forgot_password_url}}</a>
+                <a href="{{ url }}" style="color: #4a53c0; word-break: break-all;">{{ url }}</a>
               </p>
             </td>
           </tr>
           <tr>
-            <td style="padding: 16px 4px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; line-height: 18px; color: #646870;">You get this email whenever your password is reset.</td>
+            <td style="padding: 16px 4px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; line-height: 18px; color: #646870;">{% block footer %}{% endblock %}</td>
           </tr>
         </table>
       </td>

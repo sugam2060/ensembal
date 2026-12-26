@@ -1,5 +1,6 @@
 """The database side of email, all through the functions of migration 0007."""
 
+import json
 from typing import Any
 from uuid import UUID
 
@@ -12,20 +13,24 @@ async def execute(session: AsyncSession, sql: str, **params: object) -> Result[A
     return await connection.execute(text(sql), params)
 
 
-async def queue(session: AsyncSession, to: str, subject: str, body: str) -> UUID:
+async def queue(session: AsyncSession, to: str, template: str, data: dict[str, Any]) -> UUID:
     result = await execute(
-        session, "SELECT queue_email(:to, :subject, :body)", to=to, subject=subject, body=body
+        session,
+        "SELECT queue_email(:to, :template, CAST(:data AS jsonb))",
+        to=to,
+        template=template,
+        data=json.dumps(data),
     )
     return UUID(str(result.scalar_one()))
 
 
-async def to_send(session: AsyncSession, email_id: UUID) -> tuple[str, str, str] | None:
-    """(recipient, subject, body), or None if it is no longer waiting."""
+async def to_send(session: AsyncSession, email_id: UUID) -> tuple[str, str, dict[str, Any]] | None:
+    """(recipient, template, values), or None if it is no longer waiting."""
     result = await execute(
-        session, "SELECT recipient, subject, body FROM email_to_send(:id)", id=email_id
+        session, "SELECT recipient, template, data FROM email_to_send(:id)", id=email_id
     )
     row = result.first()
-    return (row.recipient, row.subject, row.body) if row else None
+    return (row.recipient, row.template, row.data) if row else None
 
 
 async def record_attempt(

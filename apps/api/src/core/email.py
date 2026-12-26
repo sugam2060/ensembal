@@ -8,13 +8,15 @@ from core.config import get_settings
 
 
 class Mailer:
-    async def send(self, to: str, subject: str, body: str) -> None:
+    async def send(self, to: str, subject: str, body: str, html: str | None = None) -> None:
         settings = get_settings()
         message = EmailMessage()
         message["From"] = settings.email_from
         message["To"] = to
         message["Subject"] = subject
         message.set_content(body)
+        if html:
+            message.add_alternative(html, subtype="html")
         await aiosmtplib.send(
             message,
             hostname=settings.smtp_host,

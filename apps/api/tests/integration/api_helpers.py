@@ -31,7 +31,8 @@ class World:
     first: UUID  # the workspace editor and viewer belong to
     second: UUID  # nobody is assigned to it
     users: dict[str, CurrentUser]
-    sent: list[tuple[str, str]] = field(default_factory=list)  # (to, body)
+    sent: list[tuple[str, str]] = field(default_factory=list)  # (to, text)
+    html: list[str] = field(default_factory=list)
     client: AsyncClient = field(init=False)
 
     async def call(
@@ -43,12 +44,13 @@ class World:
     async def deliver(self, mailer: Mailer | None = None) -> None:
         """Run the worker over the queue once. Without a mailer, capture into `sent`."""
         ours = {person.email for person in self.users.values()}
-        sent = self.sent
+        sent, pages = self.sent, self.html
 
         class Outbox(Mailer):
-            async def send(self, to: str, subject: str, body: str) -> None:
+            async def send(self, to: str, subject: str, body: str, html: str | None = None) -> None:
                 if to in ours:  # the database is shared with other tests
                     sent.append((to, body))
+                    pages.append(html or "")
 
         with pytest.MonkeyPatch.context() as patch:
             used = mailer or Outbox()

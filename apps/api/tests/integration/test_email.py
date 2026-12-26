@@ -30,7 +30,7 @@ class Failing(Mailer):
     def __init__(self, error: Exception) -> None:
         self.error = error
 
-    async def send(self, to: str, subject: str, body: str) -> None:
+    async def send(self, to: str, subject: str, body: str, html: str | None = None) -> None:
         raise self.error
 
 
@@ -74,7 +74,7 @@ async def status_shown(world: World) -> object:
 
 
 async def stored(world: World) -> Any:
-    query = "SELECT status, attempts, error, body FROM email_messages WHERE recipient = :to"
+    query = "SELECT status, attempts, error, data FROM email_messages WHERE recipient = :to"
     (row,) = await admin_sql(query, to=world.users["newcomer"].email)
     return row
 
@@ -95,6 +95,15 @@ async def test_inviting_only_queues_the_email(world: World) -> None:
     assert (await stored(world)).attempts == 0
 
 
+async def test_the_invitation_is_sent_as_html_and_text(world: World) -> None:
+    await invite(world)
+
+    await world.deliver()
+
+    link = f"/invite/{token_in(world.sent[0][1])}"
+    assert "Accept invitation" in world.html[0] and world.html[0].count(link) == 3
+
+
 async def test_an_outage_is_retried_until_the_email_goes_out(world: World) -> None:
     await invite(world)
 
@@ -113,7 +122,7 @@ async def test_an_outage_is_retried_until_the_email_goes_out(world: World) -> No
 
     assert [to for to, _ in world.sent] == [world.users["newcomer"].email]
     row = await stored(world)
-    assert (row.status, row.attempts, row.body) == ("sent", 2, None)
+    assert (row.status, row.attempts, row.data) == ("sent", 2, None)
     assert await status_shown(world) == "sent"
 
 
@@ -125,7 +134,7 @@ async def test_after_the_last_retry_the_email_is_marked_failed(world: World) -> 
         await world.deliver(DOWN)
 
     row = await stored(world)
-    assert (row.status, row.attempts, row.body) == ("failed", RETRIES + 1, None)
+    assert (row.status, row.attempts, row.data) == ("failed", RETRIES + 1, None)
     assert await status_shown(world) == "failed"
     left = "SELECT count(*) FROM procrastinate_jobs WHERE task_name = 'mail:send_email'"
     assert (await admin_sql(left))[0][0] == 0
@@ -207,9 +216,9 @@ async def test_old_emails_are_purged(world: World) -> None:
 @pytest.mark.parametrize(
     "statement",
     [
-        "SELECT body FROM email_messages",
+        "SELECT data FROM email_messages",
         "SELECT recipient FROM email_messages",
-        "INSERT INTO email_messages (recipient, subject) VALUES ('a', 'b')",
+        "INSERT INTO email_messages (recipient, template) VALUES ('a', 'b')",
         "UPDATE email_messages SET status = 'sent'",
         # The worker's side: bodies, and the queue that lists what is waiting.
         "SELECT * FROM email_to_send(gen_random_uuid())",
@@ -228,7 +237,7 @@ async def test_the_app_role_cannot_touch_emails_directly(statement: str) -> None
 
 @pytest.mark.parametrize(
     "statement",
-    ["SELECT body FROM email_messages", "SELECT * FROM tenants", "SELECT * FROM auth.user"],
+    ["SELECT data FROM email_messages", "SELECT * FROM tenants", "SELECT * FROM auth.user"],
 )
 async def test_the_worker_login_reaches_only_the_queue(statement: str) -> None:
     url = get_settings().worker_database_url
@@ -244,7 +253,7 @@ async def test_the_dashboard_login_can_queue_and_nothing_more() -> None:
     url = get_settings().migration_database_url
     assert url is not None
     engine = create_async_engine(url.get_secret_value())
-    queue = text("SELECT public.queue_email('a@example.com', 'Hi', 'Body')")
+    queue = text("SELECT public.queue_email('a@example.com', 'verify-email', '{}')")
     async with engine.connect() as connection:
         await connection.execute(text("SET ROLE dashboard_auth"))
         assert (await connection.execute(queue)).scalar_one()

@@ -1,6 +1,7 @@
 """Queuing email and delivering what is queued."""
 
 import logging
+from typing import Any
 from uuid import UUID
 
 from aiosmtplib import SMTPRecipientsRefused
@@ -9,6 +10,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from core.email import Mailer
 from mail import repository
+from mail.render import render
 
 logger = logging.getLogger(__name__)
 
@@ -19,9 +21,9 @@ class SendFailed(Exception):
     """Asks the queue to try again. Carries no address and no content: it is logged."""
 
 
-async def queue_email(session: AsyncSession, to: str, subject: str, body: str) -> UUID:
+async def queue_email(session: AsyncSession, to: str, template: str, data: dict[str, Any]) -> UUID:
     """Sent only if the caller's transaction commits. Returns at once."""
-    return await repository.queue(session, to, subject, body)
+    return await repository.queue(session, to, template, data)
 
 
 def is_permanent(error: Exception) -> bool:
@@ -47,7 +49,9 @@ async def deliver(
     # No transaction is open while talking to the mail server.
     status, failure = "sent", None
     try:
-        await mailer.send(*message)
+        recipient, template, data = message
+        email = render(template, data)
+        await mailer.send(recipient, email.subject, email.text, email.html)
     except Exception as error:
         failure = type(error).__name__
         status = "failed" if last_attempt or is_permanent(error) else "queued"

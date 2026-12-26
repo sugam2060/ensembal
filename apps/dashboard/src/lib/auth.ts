@@ -73,18 +73,19 @@ export const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
     // Sign-up answers the same for a taken address, so tell its owner by email.
     onExistingUserSignUp: async ({ user }) => {
-      sendEmail(
-        user.email,
-        "You already have a login",
-        `Someone tried to sign up with this address. If it was you, sign in, or choose a new password:\n${baseURL}/forgot-password`,
-      );
+      sendEmail(user.email, "existing-login", {
+        forgot_password_url: `${baseURL}/forgot-password`,
+      });
     },
     sendResetPassword: async ({ user, token }) => {
-      sendEmail(
-        user.email,
-        "Reset your password",
-        `Choose a new password:\n${baseURL}/reset-password/${token}\n\nIf you did not ask, ignore this.`,
-      );
+      sendEmail(user.email, "forgot-password", {
+        action_url: `${baseURL}/reset-password/${token}`,
+      });
+    },
+    onPasswordReset: async ({ user }) => {
+      sendEmail(user.email, "password-reset", {
+        forgot_password_url: `${baseURL}/forgot-password`,
+      });
     },
   },
   emailVerification: {
@@ -94,11 +95,9 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url, token }) => {
       // Our own page, so that opening the link does not use it up (mail scanners open links).
       const next = safePath(new URL(url).searchParams.get("callbackURL"));
-      sendEmail(
-        user.email,
-        "Confirm your email",
-        `Confirm your email address:\n${baseURL}/verify-email/${token}?next=${encodeURIComponent(next)}\n\nIf you did not sign up, ignore this and do not confirm.`,
-      );
+      sendEmail(user.email, "verify-email", {
+        action_url: `${baseURL}/verify-email/${token}?next=${encodeURIComponent(next)}`,
+      });
     },
   },
   socialProviders: googleEnabled

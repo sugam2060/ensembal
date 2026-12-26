@@ -74,9 +74,8 @@ class InvitationService:
         email_id = await queue_email(
             session,
             email,
-            "You have been invited",
-            f"Accept your invitation:\n\n{link}\n\n"
-            f"The link expires in {settings.invitation_ttl_days} days.",
+            "invitation",
+            {"action_url": link, "days": settings.invitation_ttl_days},
         )
         invitation = Invitation(
             tenant_id=access.tenant_id,

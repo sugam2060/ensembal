@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% set url = forgot_password_url %}
+{% block subject %}You already have a login{% endblock %}
+{% block preview %}Someone tried to sign up with your address.{% endblock %}
+{% block heading %}You already have a login{% endblock %}
+{% block intro %}Someone tried to sign up with this address. If it was you, sign in with your existing login. If you forgot the password, choose a new one here.{% endblock %}
+{% block button %}Choose a new password{% endblock %}
+{% block note %}Your login has not been changed.{% endblock %}
+{% block footer %}If this was not you, ignore this email.{% endblock %}
