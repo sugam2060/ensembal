@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useTheme } from "next-themes";
+import type { ReactNode } from "react";
 import { LuBuilding2, LuLogOut, LuMonitor, LuMoon, LuSun, LuUserCog } from "react-icons/lu";
 import { toast } from "sonner";
 
@@ -35,9 +36,11 @@ type Props = {
   account?: Account;
   className?: string;
   onNavigate?: () => void;
+  /** Replaces the plain button, inside the sidebar. */
+  trigger?: ReactNode;
 };
 
-export function UserMenu({ user, account, className, onNavigate }: Props) {
+export function UserMenu({ user, account, className, onNavigate, trigger }: Props) {
   const { theme, setTheme } = useTheme();
 
   async function signOut() {
@@ -51,10 +54,12 @@ export function UserMenu({ user, account, className, onNavigate }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className={cn("justify-start gap-2 font-normal", className)}>
-          <UserAvatar user={user} />
-          <span className="truncate">{user.name}</span>
-        </Button>
+        {trigger ?? (
+          <Button variant="ghost" className={cn("justify-start gap-2 font-normal", className)}>
+            <UserAvatar user={user} />
+            <span className="truncate">{user.name}</span>
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         <DropdownMenuLabel className="flex items-center gap-2">
