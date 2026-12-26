@@ -44,7 +44,7 @@ export function PendingInvitations({ tenantId, isOwner }: { tenantId: string; is
   return (
     <ul>
       {invitations.data.map((invitation) => (
-        <li key={invitation.id} className="flex items-center gap-3 border-b px-6 py-2.5 text-sm">
+        <li key={invitation.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-6 py-2.5 text-sm">
           <LuMail className="size-4 text-muted-foreground" aria-hidden="true" />
           <span className="truncate">{invitation.email}</span>
           <span className="ml-auto" />

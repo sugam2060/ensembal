@@ -1,5 +1,51 @@
 # Handoff: embeddable support assistant platform
 
+## 0. Where the project stands (26 December 2026)
+
+Read this first. Sections 1–7 are the spec; this section is the progress against it. Update it at the end of a session.
+
+### Next step
+
+**Phase 1.** Ask me for two things before starting: the company whose public support documents to use, and the monthly model budget (before the first live API call).
+
+### Built
+
+| Area | State |
+|---|---|
+| Phase 0 | `docker compose up --build` starts everything. CI is written but has never run: there is no GitHub remote. |
+| Login | Better Auth: email and password with confirmation, password reset, Google. **Real Google sign-in has never been tested** (no OAuth client yet). |
+| Accounts and roles | Organizations (`tenants`), owner/admin/member, per-workspace editor/viewer, invitations with resend. |
+| Workspaces | Create a workspace (`assistants`) with its first draft. **Editing a draft is not built.** |
+| Dashboard | Registration, account and organization settings, members, collapsible shadcn sidebar. |
+| Email | Queue and worker, delivered through Resend. See [decision 0006](decisions/0006-email-queue.md). |
+| Not started | `ingestion`, `retrieval`, `assistant`, `evals`, `billing` and `widget` are empty packages. There is no `apps/widget` and no `docs/reference/`. |
+
+Login and roles (part of Phase 2) were built before Phase 1, by my choice. The tables for the whole schema exist, but nothing uses the document, evaluation, credit or widget tables yet. Section 3.8 refers to `docs/reference/credits.py`, which I have not added.
+
+### Not wired in yet
+
+Committed on `feat/auth-permissions`, nothing pushed:
+- `template/`: three HTML email templates (confirm email, forgot password, password changed). **The app does not use them**; it still sends plain text.
+
+Offered and not yet answered: wire the templates in. That needs an HTML body in `queue_email()` (a migration), a password-changed email, which does not exist today, and a fourth template for invitations.
+
+### Running it from source (Windows)
+
+- Three processes: the API, the dashboard and **the worker** (`uv run python src/worker.py` in `apps/api`). Without the worker no email is sent.
+- Postgres and Mailpit: `docker compose -f infra/docker-compose.yml up -d --wait`. The local database was emptied on 26 December 2026, so register again.
+- **Email is real:** my `.env` files point at Resend. Do not register or invite made-up addresses; bounces hurt my domain. Tests never send real mail.
+- Use `127.0.0.1`, not `localhost`, in database and SMTP settings: on this machine `localhost` adds about 2 seconds per connection.
+- Do not read `.env` files. Settings are listed in the `.env.example` files.
+- Do not run `npm run build` while the dashboard dev server is running; it can break the dev server's generated types and routes.
+
+### Known gaps
+
+- Sign-up and password emails are limited per IP address, not per recipient.
+- The limit on invitations to one address is shared by all organizations.
+- Email links point to `localhost:3000` until the app is deployed.
+- "Sent" means the mail server accepted the email; bounces are not tracked.
+- If profile photos are ever shown to other users, restrict the image address to Google's host.
+
 ## 1. What we are building
 
 A platform where a business creates a support assistant from its own documents, tests it, and embeds it in its website with one script tag.
