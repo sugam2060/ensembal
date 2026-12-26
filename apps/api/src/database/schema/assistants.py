@@ -90,11 +90,30 @@ class AssistantVersion(SQLModel, table=True):
 class AssistantVersionDocument(SQLModel, table=True):
     __tablename__ = "assistant_version_documents"
     __table_args__ = (
-        parent_fk("assistant_version_id", "assistant_versions"),
-        parent_fk("document_version_id", "document_versions", ondelete=None),
+        # Both sides carry assistant_id: a version cannot use another workspace's document.
+        ForeignKeyConstraint(
+            ["tenant_id", "assistant_id", "assistant_version_id"],
+            [
+                "assistant_versions.tenant_id",
+                "assistant_versions.assistant_id",
+                "assistant_versions.id",
+            ],
+            name="avd_version_fkey",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "assistant_id", "document_version_id"],
+            [
+                "document_versions.tenant_id",
+                "document_versions.assistant_id",
+                "document_versions.id",
+            ],
+            name="avd_document_fkey",
+        ),
         Index(None, "tenant_id", "document_version_id"),
     )
 
     tenant_id: UUID
+    assistant_id: UUID
     assistant_version_id: UUID = Field(primary_key=True)
     document_version_id: UUID = Field(primary_key=True)

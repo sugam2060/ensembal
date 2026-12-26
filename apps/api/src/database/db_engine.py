@@ -55,6 +55,7 @@ def get_engine() -> AsyncEngine:
         pool_timeout=settings.db_pool_timeout,
         pool_recycle=settings.db_pool_recycle,
         pool_pre_ping=settings.db_pool_pre_ping,
+        hide_parameters=True,  # no emails, hashes or message content in error logs
     )
 
 

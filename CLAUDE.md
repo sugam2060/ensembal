@@ -17,6 +17,8 @@ The full spec is [docs/handoff.md](docs/handoff.md). Read the section for the ar
 
 ## Current state
 
+Authentication and authorization are being built before Phase 1 (the user's choice). Step 1 of 3 (permissions in the API) is done; step 2 is Better Auth and minimal pages in `apps/dashboard`, step 3 is creating a workspace. Accounts are `tenants` and workspaces are `assistants` in code. See `docs/decisions/`.
+
 Phase 0, in progress. `apps/api` has a health check, the tables, three migrations and an async session. Postgres runs from `infra/docker-compose.yml`; migrations and tenant isolation tests pass against it. Still to do for Phase 0: one command that starts everything from a fresh clone, CI, `git init`.
 
 `docs/reference/` (the prototype of streaming and credits) has not been added yet.
@@ -50,6 +52,8 @@ Add dependencies with `uv add`, never by hand-editing versions or using pip.
 
 ## Rules that must never break
 
+- **Every `/v1` route takes a permission dependency** from `auth/dependencies.py`, and is listed in the role matrix test.
+- **Workspace routes filter by `assistant_id`;** RLS only separates accounts.
 - **Tenant isolation is Postgres's job.** Forced RLS on every tenant-owned table; the app and worker role owns no tables and cannot bypass it; tenant set per transaction.
 - **Every model and embedding call goes through the credit hold/settle wrapper.** Money is integer nano-USD.
 - **Never hold a transaction open while waiting for a model.**

@@ -54,12 +54,19 @@ async def seed() -> Seeded:
         session.add(Tenant(id=tenant_id, name="Acme"))
         await session.flush()
         assistant = Assistant(tenant_id=tenant_id, name="Help")
-        document = Document(tenant_id=tenant_id, title="FAQ")
+        await session.flush()
+        document = Document(tenant_id=tenant_id, assistant_id=assistant.id, title="FAQ")
         session.add_all(
             [
                 assistant,
                 document,
-                Membership(tenant_id=tenant_id, user_id=user_id, role="owner"),
+                Membership(
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    role="owner",
+                    email="owner@acme.test",
+                    name="Owner",
+                ),
                 CreditAccount(tenant_id=tenant_id),
             ]
         )
@@ -74,6 +81,7 @@ async def seed() -> Seeded:
         )
         document_version = DocumentVersion(
             tenant_id=tenant_id,
+            assistant_id=assistant.id,
             document_id=document.id,
             number=1,
             storage_key="faq.md",
@@ -161,7 +169,7 @@ async def test_a_tenant_cannot_write_into_another() -> None:
     a, b = await seed(), await seed()
 
     async with session_for(a.tenant_id) as session:
-        session.add(Document(tenant_id=b.tenant_id, title="planted"))
+        session.add(Document(tenant_id=b.tenant_id, assistant_id=b.assistant_id, title="planted"))
         with pytest.raises(DBAPIError, match="row-level security"):
             await session.commit()
 
@@ -243,3 +251,14 @@ async def test_a_frozen_version_cannot_change() -> None:
         await session.commit()
         with pytest.raises(DBAPIError, match="is frozen"):
             await session.exec(this_version.values(instructions="changed"))
+
+
+async def test_definer_functions_search_temporary_tables_last() -> None:
+    query = text("""
+        SELECT proname FROM pg_proc
+         WHERE prosecdef AND pronamespace = 'public'::regnamespace
+           AND NOT coalesce(array_to_string(proconfig, ';') LIKE '%pg_temp', false)
+    """)
+    async with session_for(None) as session:
+        connection = await session.connection()
+        assert (await connection.execute(query)).scalars().all() == []

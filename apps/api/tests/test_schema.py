@@ -28,11 +28,14 @@ def upgrade_sql() -> str:
 
 
 def test_every_tenant_table_gets_forced_rls() -> None:
-    security = ScriptDirectory.from_config(alembic_config()).get_revision("0003")
+    scripts = ScriptDirectory.from_config(alembic_config())
+    protected = {
+        table
+        for revision in scripts.walk_revisions()
+        for table in getattr(revision.module, "TENANT_TABLES", ())
+    }
 
-    assert security is not None
-    expected = {name for name, table in TABLES.items() if "tenant_id" in table.columns}
-    assert set(security.module.TENANT_TABLES) == expected
+    assert protected == {name for name, table in TABLES.items() if "tenant_id" in table.columns}
 
 
 def test_migrations_create_exactly_the_declared_tables() -> None:

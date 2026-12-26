@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     app_name: str = "support-platform"
     docs_enabled: bool = False
@@ -15,6 +15,25 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     # Migrations only: creates roles, so it needs a superuser.
     migration_database_url: SecretStr | None = None
+
+    # Login is Better Auth in the dashboard. The API only verifies its JWTs.
+    auth_jwks_url: str = "http://localhost:3000/api/auth/jwks"
+    auth_issuer: str = "http://localhost:3000"
+    auth_audience: str = "http://localhost:3000"
+
+    # Links in emails point here.
+    dashboard_url: str = "http://localhost:3000"
+    invitation_ttl_days: int = Field(default=7, ge=1, le=30)
+    invitations_per_user_per_hour: int = Field(default=30, ge=1)
+    invitations_per_recipient_per_hour: int = Field(default=5, ge=1)
+
+    # The defaults are Mailpit from the Compose file.
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = False
+    email_from: str = "no-reply@support-platform.local"
 
     # Connection pool, per process. API plus worker processes times
     # (size + overflow) must stay below Postgres max_connections (100 by default).

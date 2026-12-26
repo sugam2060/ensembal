@@ -3,11 +3,14 @@ name = "api"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "aiosmtplib>=5.1.5",
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi[standard]>=0.168.5",
     "pgvector>=0.5.1",
     "pydantic-settings>=2.16.4",
+    "pydantic[email]>=2.14.4",
+    "pyjwt[crypto]>=2.15.1",
     "sqlalchemy[asyncio]>=2.1.10",
     "sqlmodel>=0.0.52",
 ]
@@ -25,6 +28,8 @@ src = ["src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "FAST"]
+# FAST003 cannot see path parameters that a permission dependency reads.
+ignore = ["FAST003"]
 
 [tool.mypy]
 strict = true
@@ -34,5 +39,5 @@ files = ["src", "tests"]
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]

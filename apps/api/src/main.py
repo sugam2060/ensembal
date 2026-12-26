@@ -3,10 +3,12 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from app_module import register_modules
 from core.config import get_settings
+from core.errors import AppError
 from database.db_engine import dispose_engine
 
 
@@ -14,6 +16,11 @@ from database.db_engine import dispose_engine
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
     await dispose_engine()
+
+
+async def handle_app_error(request: Request, error: Exception) -> JSONResponse:
+    assert isinstance(error, AppError)
+    return JSONResponse({"detail": str(error)}, status_code=error.status_code)
 
 
 def create_app() -> FastAPI:
@@ -25,6 +32,7 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
+    app.add_exception_handler(AppError, handle_app_error)
     register_modules(app)
     return app
 

@@ -71,6 +71,12 @@ Rules:
 - `core/` imports no feature module.
 - `ingestion/`, `retrieval/` and `evals/` import no web or widget code. A test enforces this.
 
+## Permissions
+
+Login happens in the dashboard (Better Auth); the API only verifies the JWT. Pick the route's guard from `auth/dependencies.py`: `CurrentUserDep`, `MemberAccess`, `ManagerAccess`, `OwnerAccess`, `ViewerAccess`, `EditorAccess`. They scope the session to the tenant, so do not call `set_tenant` again. Add the route to the matrix in `tests/integration/test_permissions.py`.
+
+Invitation emails go to Mailpit in development: http://localhost:8025
+
 ## Tests
 
 `tests/integration/` creates a throwaway `support_test` database, migrates it and checks tenant isolation. It is skipped when Postgres is not running, except when `CI` is set.

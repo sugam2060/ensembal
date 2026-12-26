@@ -4,7 +4,13 @@ from database.schema.assistants import Assistant, AssistantVersion, AssistantVer
 from database.schema.billing import CreditAccount, CreditPurchase, CreditReservation, RateLimit
 from database.schema.documents import Chunk, Document, DocumentVersion
 from database.schema.evals import EvalCase, EvalCaseSource, EvalResult, EvalRun
-from database.schema.tenants import Membership, Tenant
+from database.schema.tenants import (
+    AssistantMember,
+    Invitation,
+    InvitationAssistant,
+    Membership,
+    Tenant,
+)
 from database.schema.widget import (
     AllowedOrigin,
     Conversation,
@@ -18,6 +24,7 @@ from database.schema.widget import (
 __all__ = [
     "AllowedOrigin",
     "Assistant",
+    "AssistantMember",
     "AssistantVersion",
     "AssistantVersionDocument",
     "Chunk",
@@ -31,6 +38,8 @@ __all__ = [
     "EvalCaseSource",
     "EvalResult",
     "EvalRun",
+    "Invitation",
+    "InvitationAssistant",
     "Membership",
     "Message",
     "MessageCitation",

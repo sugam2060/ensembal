@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     Computed,
+    ForeignKeyConstraint,
     Index,
     Integer,
     LargeBinary,
@@ -33,12 +34,15 @@ class Document(SQLModel, table=True):
     __tablename__ = "documents"
     __table_args__ = (
         UniqueConstraint("tenant_id", "id"),
+        UniqueConstraint("tenant_id", "assistant_id", "id"),
+        parent_fk("assistant_id", "assistants"),
         CheckConstraint("length(title) BETWEEN 1 AND 300", name="title"),
         Index("documents_recent_idx", "tenant_id", text("created_at DESC")),
     )
 
     id: UUID = uuid_pk()
     tenant_id: UUID = tenant_fk()
+    assistant_id: UUID  # documents belong to one workspace
     title: str = text_field()
     created_at: datetime | None = now_on_insert()
     deleted_at: datetime | None = timestamp()
@@ -48,8 +52,14 @@ class DocumentVersion(SQLModel, table=True):
     __tablename__ = "document_versions"
     __table_args__ = (
         UniqueConstraint("tenant_id", "id"),
+        UniqueConstraint("tenant_id", "assistant_id", "id"),
         UniqueConstraint("tenant_id", "document_id", "number"),
-        parent_fk("document_id", "documents"),
+        ForeignKeyConstraint(
+            ["tenant_id", "assistant_id", "document_id"],
+            ["documents.tenant_id", "documents.assistant_id", "documents.id"],
+            name="document_versions_document_fkey",
+            ondelete="CASCADE",
+        ),
         CheckConstraint("number > 0", name="number"),
         CheckConstraint(
             "media_type IN ('application/pdf', 'text/markdown', 'text/plain')", name="media_type"
@@ -64,6 +74,7 @@ class DocumentVersion(SQLModel, table=True):
 
     id: UUID = uuid_pk()
     tenant_id: UUID
+    assistant_id: UUID
     document_id: UUID
     number: int = Field(sa_type=Integer)
     storage_key: str | None = text_field(default=None)

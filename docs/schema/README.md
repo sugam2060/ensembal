@@ -58,6 +58,13 @@ No row returned means refused. Settling first moves the reservation from `held` 
 
 `balance_nanos` has no `CHECK`: if a real cost ever exceeded its hold, the true figure should be recorded, not rejected.
 
+## Added for accounts and workspaces (migration 0004)
+
+- `assistant_members`, `invitations`, `invitation_assistants`.
+- A trigger protects the owner membership; a unique index allows one owner.
+- Documents belong to one workspace. `message_citations` and `eval_case_sources` point at documents without `assistant_id`; the code that writes them must stay inside the workspace.
+- `find_invitation(token_hash)` is the sixth cross-tenant function.
+
 ## Product choices for you
 
 I picked a default for each.

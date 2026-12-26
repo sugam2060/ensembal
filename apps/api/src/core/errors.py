@@ -1,0 +1,27 @@
+"""Errors that services raise. main.py turns them into HTTP responses."""
+
+
+class AppError(Exception):
+    status_code = 400
+
+
+class NotFoundError(AppError):
+    """Also used when the caller may not know the thing exists."""
+
+    status_code = 404
+
+
+class ForbiddenError(AppError):
+    status_code = 403
+
+
+class ConflictError(AppError):
+    status_code = 409
+
+
+class TooManyRequestsError(AppError):
+    status_code = 429
+
+
+class DeliveryError(AppError):
+    status_code = 502
