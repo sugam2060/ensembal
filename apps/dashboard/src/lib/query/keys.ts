@@ -1,0 +1,8 @@
+export const queryKeys = {
+  accounts: ["accounts"] as const,
+  workspaces: (tenantId: string) => ["accounts", tenantId, "workspaces"] as const,
+  members: (tenantId: string) => ["accounts", tenantId, "members"] as const,
+  invitations: (tenantId: string) => ["accounts", tenantId, "invitations"] as const,
+  workspaceMembers: (tenantId: string, assistantId: string) =>
+    ["accounts", tenantId, "workspaces", assistantId, "members"] as const,
+};

@@ -3,6 +3,25 @@
 Login (Better Auth) and the pages for accounts, members and workspaces. Permissions are
 decided by the API; this app forwards the signed-in user's JWT to it from the server.
 
+Colors, type and layout: [docs/design/DESIGN.md](../../docs/design/DESIGN.md); tokens in
+`src/app/globals.css`.
+
+## Code layout (`src/`)
+
+| Folder | Holds |
+|---|---|
+| `app/` | Routes only: check the session, load data, compose components |
+| `app/actions/` | Server actions, one file per feature (all changes to data) |
+| `app/api/v1/` | Read-only proxy the browser uses to refetch; adds the JWT on the server |
+| `components/<Feature>Components/`, `components/dashboard/` | One feature's components |
+| `components/shared/` | Used by more than one feature |
+| `components/ui/` | shadcn components (`npx shadcn add <name>`) |
+| `types/<feature>/` | Zod schemas and the types inferred from them |
+| `hooks/`, `lib/` | Mutation hooks; API, auth and query helpers |
+
+Forms use react-hook-form with `zodResolver`. API responses are parsed with the same schemas,
+so a changed API fails loudly.
+
 ## First run
 
 Start Postgres and Mailpit, run the API migrations (`apps/api`), then:

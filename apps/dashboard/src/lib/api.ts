@@ -1,54 +1,55 @@
-// The only way to the API. It runs on the server, so the token never reaches the browser.
+// Server-side calls to the API. The token stays on the server.
 import "server-only";
 
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import type { z } from "zod";
+
+import type { Result } from "@/types/api/result";
 
 import { auth } from "./auth";
 
-export type AccountRole = "owner" | "admin" | "member";
-export type WorkspaceRole = "editor" | "viewer";
-export type Account = { id: string; name: string; role: AccountRole };
-export type Workspace = { id: string; name: string; can_edit: boolean };
-export type Member = { user_id: string; email: string; name: string; role: AccountRole };
-export type WorkspaceMember = Member & { workspace_role: WorkspaceRole };
-export type Invitation = { id: string; email: string; account_role: string; expires_at: string };
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-export type Result<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
-
-export async function callApi<T>(method: string, path: string, body?: unknown): Promise<Result<T>> {
+export async function fetchApi(method: Method, path: string, body?: unknown): Promise<Response> {
   const { token } = await auth.api.getToken({ headers: await headers() });
-  const response = await fetch(`${process.env.API_URL ?? "http://localhost:8000"}${path}`, {
+  return fetch(`${process.env.API_URL ?? "http://localhost:8000"}${path}`, {
     method,
     headers: {
       authorization: `Bearer ${token}`,
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? null : JSON.stringify(body),
     cache: "no-store",
   });
+}
+
+/** The response is checked against the schema, so a changed API fails loudly here. */
+export async function callApi<T>(
+  method: Method,
+  path: string,
+  schema: z.ZodType<T>,
+  body?: unknown,
+): Promise<Result<T>> {
+  const response = await fetchApi(method, path, body);
   if (response.ok) {
-    return { ok: true, data: (response.status === 204 ? null : await response.json()) as T };
+    const json: unknown = response.status === 204 ? null : await response.json();
+    return { ok: true, data: schema.parse(json) };
   }
-  const detail: unknown = await response.json().then(
-    (json: { detail?: unknown }) => json.detail,
-    () => undefined,
-  );
-  const error = typeof detail === "string" ? detail : "that did not work; check the fields";
-  return { ok: false, status: response.status, error };
+  const failure: unknown = await response.json().catch(() => null);
+  const detail =
+    typeof failure === "object" && failure && "detail" in failure ? failure.detail : null;
+  return {
+    ok: false,
+    status: response.status,
+    error: typeof detail === "string" ? detail : "That did not work. Check the fields.",
+  };
 }
 
 /** For page data: a missing or forbidden thing shows the not-found page. */
-export async function read<T>(path: string): Promise<T> {
-  const result = await callApi<T>("GET", path);
+export async function read<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+  const result = await callApi("GET", path, schema);
   if (result.ok) return result.data;
-  if (result.status === 403 || result.status === 404 || result.status === 422) notFound();
+  if ([403, 404, 422].includes(result.status)) notFound();
   throw new Error(`API ${result.status}`);
-}
-
-/** Build an API path with every variable part escaped. */
-export function apiPath(strings: TemplateStringsArray, ...parts: string[]): string {
-  // "." and ".." survive escaping, and fetch would treat them as path steps.
-  if (parts.some((part) => part === "." || part === "..")) throw new Error("bad id");
-  return strings.reduce((path, text, i) => path + encodeURIComponent(parts[i - 1]) + text);
 }

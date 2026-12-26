@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Inter } from "next/font/google";
+import type { ReactNode } from "react";
 
-import { signOut } from "./actions";
-import { getSession } from "@/lib/session";
+import { Providers } from "@/components/shared/providers";
+
 import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: "Support platform",
@@ -11,21 +14,12 @@ export const metadata: Metadata = {
   referrer: "same-origin", // "no-referrer" would make form posts send Origin: null
 };
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const session = await getSession();
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // next-themes sets the theme class before React loads.
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body>
-        <header>
-          <Link href="/">Support platform</Link>
-          {session && (
-            <form action={signOut} className="inline">
-              <span>{session.user.email}</span>
-              <button>Sign out</button>
-            </form>
-          )}
-        </header>
-        <main>{children}</main>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

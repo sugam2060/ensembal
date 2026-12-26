@@ -4,14 +4,21 @@ import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
+import { jwtVerify } from "jose";
 import { Pool } from "pg";
 
 import { sendEmail } from "./email";
-import { emailInToken } from "./token-email";
 import { safePath } from "./safe-path";
 
 const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
+
+// Rate limits count by client address. Locally Next.js fills x-forwarded-for; in production
+// that header can be chosen by the client, so the proxy's own header must be named.
+const building = process.env.NEXT_PHASE === "phase-production-build";
+if (process.env.NODE_ENV === "production" && !building && !process.env.CLIENT_IP_HEADER) {
+  throw new Error("Set CLIENT_IP_HEADER to the header your proxy always overwrites.");
+}
 
 // Without this, Better Auth falls back to a public default outside production.
 const secret = process.env.BETTER_AUTH_SECRET;
@@ -26,8 +33,13 @@ if (!secret || secret.length < 32) {
 const requirePasswordToConfirm = createAuthMiddleware(async (ctx) => {
   if (ctx.path !== "/verify-email") return;
   const password = decodeURIComponent(ctx.headers?.get("x-confirm-password") ?? "");
-  // Read before the signature is checked: the endpoint itself rejects a forged token.
-  const email = emailInToken(ctx.query?.token);
+  // Signature and expiry first, so a made-up token cannot be used to test passwords.
+  const email = await jwtVerify(String(ctx.query?.token), new TextEncoder().encode(secret), {
+    algorithms: ["HS256"],
+  }).then(
+    ({ payload }) => (typeof payload.email === "string" ? payload.email : null),
+    () => null,
+  );
   const found = email
     ? await ctx.context.internalAdapter.findUserByEmail(email, { includeAccounts: true })
     : null;
@@ -43,8 +55,6 @@ export const auth = betterAuth({
   baseURL,
   secret,
   hooks: { before: requirePasswordToConfirm },
-  // Locally Next.js fills x-forwarded-for. In production this must name a header that the
-  // proxy always overwrites, or clients can choose their own rate limit bucket.
   advanced: {
     ipAddress: { ipAddressHeaders: [process.env.CLIENT_IP_HEADER || "x-forwarded-for"] },
   },
