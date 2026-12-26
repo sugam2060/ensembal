@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql+asyncpg://app:app@localhost:5432/support
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/support
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+      # The same Postgres and roles as development. A service container cannot mount
+      # the init scripts.
+      - run: docker compose -f ../../infra/docker-compose.yml up -d --wait db
+      # Up, down and up again, then the models must match the migrations.
+      - run: uv run alembic upgrade head
+      - run: uv run alembic downgrade -1
+      - run: uv run alembic upgrade head
+      - run: uv run alembic check
+      # CI=true is set by GitHub, so a missing database fails instead of skipping.
+      - run: uv run pytest
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: BETTER_AUTH_SECRET="$(openssl rand -hex 32)" CLIENT_IP_HEADER=x-forwarded-for npm run build
+
+  # The one-command start from a clean checkout.
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker compose up --build --detach
+      - run: curl --fail --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8000/health/ready
+      - run: curl --fail --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/auth/jwks
+      - if: failure()
+        run: docker compose logs --no-color

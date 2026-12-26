@@ -1,0 +1,71 @@
+# The whole stack on your machine, from a fresh clone, with only Docker installed:
+#
+#   docker compose up --build
+#
+# Dashboard http://localhost:3000, API http://localhost:8000, emails http://localhost:8025.
+# Local development only: ports are bound to loopback and the passwords are not secrets.
+# To run the API and dashboard from source instead, start only infra/docker-compose.yml.
+name: support-platform
+
+include:
+  - infra/docker-compose.yml
+
+x-api: &api
+  build: ./apps/api
+  image: support-platform-api
+  environment:
+    DATABASE_URL: postgresql+asyncpg://app:${APP_DB_PASSWORD:-app}@db:5432/support
+    AUTH_JWKS_URL: http://dashboard:3000/api/auth/jwks
+    AUTH_ISSUER: http://localhost:${DASHBOARD_PORT:-3000}
+    AUTH_AUDIENCE: http://localhost:${DASHBOARD_PORT:-3000}
+    DASHBOARD_URL: http://localhost:${DASHBOARD_PORT:-3000}
+    SMTP_HOST: mail
+    DOCS_ENABLED: "true"
+
+services:
+  # Runs once and exits. Only this container gets the superuser connection.
+  migrate:
+    <<: *api
+    command: alembic upgrade head
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/support
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mail:
+        condition: service_started
+
+  dashboard:
+    build: ./apps/dashboard
+    image: support-platform-dashboard
+    environment:
+      BETTER_AUTH_URL: http://localhost:${DASHBOARD_PORT:-3000}
+      # Empty: a random one is made on the first start and kept in the volume.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      DATABASE_URL: postgresql://dashboard:${DASHBOARD_DB_PASSWORD:-dashboard}@db:5432/support
+      API_URL: http://api:8000
+      SMTP_HOST: mail
+      # There is no proxy here; Next.js fills this header itself.
+      CLIENT_IP_HEADER: x-forwarded-for
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-3000}:3000"
+    volumes:
+      - dashboard-secrets:/secrets
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mail:
+        condition: service_started
+
+volumes:
+  dashboard-secrets:

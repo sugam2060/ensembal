@@ -19,13 +19,19 @@ The full spec is [docs/handoff.md](docs/handoff.md). Read the section for the ar
 
 Authentication and authorization were built before Phase 1 (the user's choice), and all three steps are done: permissions in the API, login and pages in `apps/dashboard`, and creating a workspace (with its first draft; editing a draft is not built). Accounts are `tenants` and workspaces are `assistants` in code. See `docs/decisions/`.
 
-Phase 0, in progress. `apps/api` has a health check, the tables, five migrations and an async session. Postgres runs from `infra/docker-compose.yml`; migrations and tenant isolation tests pass against it. Still to do for Phase 0: one command that starts everything from a fresh clone, and CI.
+Phase 0 is built: `docker compose up --build` at the root starts everything, and `.github/workflows/ci.yml` runs the checks. CI has not run yet, because the repository has no GitHub remote. Phase 1 is next.
 
 `docs/reference/` (the prototype of streaming and credits) has not been added yet.
 
 ## Commands
 
-Run from `apps/api`. The dev machine is Windows.
+The dev machine is Windows. The whole stack, from the root:
+
+```powershell
+docker compose up --build
+```
+
+Run from `apps/api`:
 
 ```powershell
 uv sync
