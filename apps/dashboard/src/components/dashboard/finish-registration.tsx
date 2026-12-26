@@ -18,7 +18,7 @@ export function FinishRegistration({ email }: { email: string }) {
     invalidate: queryKeys.accounts,
     onSuccess: ({ id }) => router.push(`/accounts/${id}`),
   });
-  // Read in the browser only, and once: taking the name removes it.
+  // Read in the browser only, and once: taking it removes it.
   const { data: pending } = useQuery({
     queryKey: ["pending-organization", email],
     queryFn: () => takePendingOrganization(email),
@@ -26,13 +26,15 @@ export function FinishRegistration({ email }: { email: string }) {
     gcTime: 0,
   });
   useEffect(() => {
-    if (pending?.confirmed) mutate({ name: pending.name, websiteUrl: "" });
+    if (pending?.confirmed) mutate({ name: pending.name, websiteUrl: pending.websiteUrl });
   }, [pending, mutate]);
   if (!pending || pending.confirmed) return null;
   return (
     <section className="mb-6 space-y-3 rounded-lg border bg-card p-4">
       <h2 className="text-sm font-medium">Finish creating your organization</h2>
-      <CreateAccountForm defaultName={pending.name} />
+      <CreateAccountForm
+        defaultValues={{ name: pending.name, websiteUrl: pending.websiteUrl }}
+      />
     </section>
   );
 }

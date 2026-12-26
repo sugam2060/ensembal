@@ -13,6 +13,7 @@ import { Form } from "@/components/ui/form";
 import { useAuthMutation } from "@/hooks/use-auth-mutation";
 import { authClient } from "@/lib/auth-client";
 import { savePendingOrganization } from "@/lib/pending-organization";
+import type { RegisterOrganizationValues } from "@/types/auth/register-organization";
 import { signUpSchema, type SignUpValues } from "@/types/auth/sign-up";
 
 type Props = {
@@ -20,7 +21,7 @@ type Props = {
   /** Other ways to sign up, shown above the fields until the form is sent. */
   alternative?: ReactNode;
   /** Set when registering a new organization. */
-  organizationName?: string;
+  organization?: RegisterOrganizationValues;
   defaultValues?: SignUpValues;
   onBack?: (values: SignUpValues) => void;
 };
@@ -30,14 +31,14 @@ const EMPTY: SignUpValues = { name: "", email: "", password: "", confirmPassword
 export function SignUpForm({
   next,
   alternative,
-  organizationName,
+  organization,
   defaultValues = EMPTY,
   onBack,
 }: Props) {
   const form = useForm<SignUpValues>({ resolver: zodResolver(signUpSchema), defaultValues });
   const signUp = useAuthMutation(
     ({ name, email, password }: SignUpValues) => {
-      if (organizationName) savePendingOrganization(organizationName, email);
+      if (organization) savePendingOrganization(organization, email);
       return authClient.signUp.email({ name, email, password, callbackURL: next });
     },
     () => undefined,

@@ -12,11 +12,13 @@ import { useApiMutation } from "@/hooks/use-api-mutation";
 import { queryKeys } from "@/lib/query/keys";
 import { createAccountSchema, type CreateAccountValues } from "@/types/account/create-account";
 
-export function CreateAccountForm({ defaultName = "" }: { defaultName?: string }) {
+const EMPTY: CreateAccountValues = { name: "", websiteUrl: "" };
+
+export function CreateAccountForm({ defaultValues = EMPTY }: { defaultValues?: CreateAccountValues }) {
   const router = useRouter();
   const form = useForm<CreateAccountValues>({
     resolver: zodResolver(createAccountSchema),
-    defaultValues: { name: defaultName, websiteUrl: "" },
+    defaultValues,
   });
   const create = useApiMutation(createAccount, {
     success: "Account created",
