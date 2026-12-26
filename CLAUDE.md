@@ -17,9 +17,9 @@ The full spec is [docs/handoff.md](docs/handoff.md). Read the section for the ar
 
 ## Current state
 
-Authentication and authorization are being built before Phase 1 (the user's choice). Steps 1 (permissions in the API) and 2 (Better Auth and minimal pages in `apps/dashboard`) are done; step 3 is creating a workspace. Accounts are `tenants` and workspaces are `assistants` in code. See `docs/decisions/`.
+Authentication and authorization were built before Phase 1 (the user's choice), and all three steps are done: permissions in the API, login and pages in `apps/dashboard`, and creating a workspace (with its first draft; editing a draft is not built). Accounts are `tenants` and workspaces are `assistants` in code. See `docs/decisions/`.
 
-Phase 0, in progress. `apps/api` has a health check, the tables, three migrations and an async session. Postgres runs from `infra/docker-compose.yml`; migrations and tenant isolation tests pass against it. Still to do for Phase 0: one command that starts everything from a fresh clone, CI, `git init`.
+Phase 0, in progress. `apps/api` has a health check, the tables, five migrations and an async session. Postgres runs from `infra/docker-compose.yml`; migrations and tenant isolation tests pass against it. Still to do for Phase 0: one command that starts everything from a fresh clone, and CI.
 
 `docs/reference/` (the prototype of streaming and credits) has not been added yet.
 

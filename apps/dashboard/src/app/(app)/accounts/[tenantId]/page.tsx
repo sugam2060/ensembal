@@ -1,6 +1,9 @@
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import Link from "next/link";
+import { LuPlus } from "react-icons/lu";
 
 import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import { WorkspaceList } from "@/components/WorkspaceComponents/workspace-list";
 import { read } from "@/lib/api";
 import { apiPath } from "@/lib/api-path";
@@ -21,7 +24,20 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[tena
   );
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <PageHeader title="Workspaces" description={`Your role: ${account.role}`} />
+      <PageHeader
+        title="Workspaces"
+        description={`Your role: ${account.role}`}
+        action={
+          account.role === "member" ? undefined : (
+            <Button asChild>
+              <Link href={`/accounts/${account.id}/workspaces/new`}>
+                <LuPlus aria-hidden="true" />
+                New workspace
+              </Link>
+            </Button>
+          )
+        }
+      />
       <WorkspaceList tenantId={account.id} role={account.role} />
     </HydrationBoundary>
   );

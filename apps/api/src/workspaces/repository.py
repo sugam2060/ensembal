@@ -1,9 +1,10 @@
 from collections.abc import Sequence
+from uuid import UUID
 
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from database.schema import Assistant, AssistantMember
+from database.schema import Assistant, AssistantMember, AssistantVersion
 
 
 async def all_workspaces(session: AsyncSession) -> Sequence[Assistant]:
@@ -20,3 +21,10 @@ async def assigned_workspaces(
         .order_by(Assistant.name)
     )
     return (await session.exec(query)).all()
+
+
+async def draft_of(session: AsyncSession, assistant_id: UUID) -> AssistantVersion | None:
+    query = select(AssistantVersion).where(
+        AssistantVersion.assistant_id == assistant_id, AssistantVersion.status == "draft"
+    )
+    return (await session.exec(query)).first()

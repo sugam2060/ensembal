@@ -14,12 +14,14 @@ T = "/v1/tenants/{tenant_id}"
 W = T + "/assistants/{assistant_id}"
 NEW_INVITE = {"email": f"someone-{uuid4().hex}@acme.example.com"}
 GRANT = {"role": "viewer"}
+NEW_WORKSPACE = {"name": "Billing help"}
 
 # Expected status, in the order of ROLES:    owner admin editor viewer unassigned stranger
 MATRIX: list[tuple[str, str, object, tuple[int, ...]]] = [
     ("GET", T, None, (200, 200, 200, 200, 200, 404)),
     ("GET", T + "/assistants", None, (200, 200, 200, 200, 200, 404)),
     ("GET", W, None, (200, 200, 200, 200, 404, 404)),
+    ("POST", T + "/assistants", NEW_WORKSPACE, (201, 201, 403, 403, 403, 404)),
     ("GET", T + "/members", None, (200, 200, 403, 403, 403, 404)),
     ("PATCH", T + "/members/{user_id}", {"role": "admin"}, (200, 403, 403, 403, 403, 404)),
     ("DELETE", T + "/members/{user_id}", None, (204, 204, 403, 403, 403, 404)),

@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     app_name: str = "support-platform"
     docs_enabled: bool = False
+    # Recorded on each new assistant version.
+    answer_model: str = "claude-sonnet-5-6"
     # The app logs in as a member of app_rw. It owns no tables and cannot bypass RLS.
     database_url: SecretStr | None = None
     # Migrations only: creates roles, so it needs a superuser.

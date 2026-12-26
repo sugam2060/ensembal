@@ -22,7 +22,9 @@ export function WorkspaceList({ tenantId, role }: { tenantId: string; role: Acco
   if (workspaces.data.length === 0) {
     return (
       <EmptyState icon={LuLayoutGrid} title="No workspaces yet">
-        {role === "member" && "Ask an owner or admin for access."}
+        {role === "member"
+          ? "Ask an owner or admin for access."
+          : "A workspace holds one assistant and its documents."}
       </EmptyState>
     );
   }

@@ -96,5 +96,5 @@ def require_editor(access: ViewerAccess) -> WorkspaceAccess:
     return access
 
 
-# Not used by a route yet: editing instructions and documents arrives with step 3.
+# Not used by a route yet: editing instructions and documents comes later.
 EditorAccess = Annotated[WorkspaceAccess, Depends(require_editor)]
