@@ -1,0 +1,65 @@
+# support-platform
+
+A business builds a support assistant from its own documents, tests it, and embeds it with one script tag. **No assistant version goes live until it passes an evaluation run.** In any trade-off, protect that feature.
+
+This is a resume project built to production standards. Every decision gets defended in interviews: clear, explainable code beats clever code.
+
+The full spec is [docs/handoff.md](docs/handoff.md). Read the section for the area you are changing before you change it.
+
+## How we work
+
+- Phases 0–5 are in handoff section 5. Finish one, show it meets its checks, then stop for review.
+- Tables are SQLModel classes in `apps/api/src/database/schema/`, changed only through Alembic migrations. Reasoning: [docs/schema/README.md](docs/schema/README.md).
+- Ask before adding anything from "Not in version 1": native mobile SDKs, website crawling, payments, live human chat, semantic caching, fine-tuning, multiple model providers, Kubernetes, microservices, Redis, a separate vector database.
+- Check current docs and versions before installing. If a choice in the spec is outdated or doesn't work, say so before replacing it.
+- Ask for the monthly model budget before the first live API call, the Phase 1 company before Phase 1, and the real website before Phase 3.
+- Record each important decision as a short file in `docs/decisions/` (context, choice, why, what was rejected).
+
+## Current state
+
+Phase 0, in progress. `apps/api` has a health check, the tables, three migrations and an async session. Postgres runs from `infra/docker-compose.yml`; migrations and tenant isolation tests pass against it. Still to do for Phase 0: one command that starts everything from a fresh clone, CI, `git init`.
+
+`docs/reference/` (the prototype of streaming and credits) has not been added yet.
+
+## Commands
+
+Run from `apps/api`. The dev machine is Windows.
+
+```powershell
+uv sync
+```
+
+```powershell
+uv run fastapi dev src/main.py
+```
+
+```powershell
+uv run ruff check; uv run ruff format --check; uv run mypy; uv run pytest
+```
+
+Add dependencies with `uv add`, never by hand-editing versions or using pip.
+
+## Code layout
+
+`apps/api/src/` has one folder per feature, NestJS style. `main.py` builds the app, `app_module.py` registers routers, `core/` is shared infrastructure, `health/` is the worked example. File roles are in [apps/api/README.md](apps/api/README.md).
+
+- Router → service → repository, one direction.
+- A module uses another through its service, never its repository.
+- `core/` imports no feature module.
+- `ingestion/`, `retrieval/`, `evals/` import no web or widget code.
+
+## Rules that must never break
+
+- **Tenant isolation is Postgres's job.** Forced RLS on every tenant-owned table; the app and worker role owns no tables and cannot bypass it; tenant set per transaction.
+- **Every model and embedding call goes through the credit hold/settle wrapper.** Money is integer nano-USD.
+- **Never hold a transaction open while waiting for a model.**
+- **Versions are immutable.** Publishing moves `assistants.published_version_id`.
+- **The publish gate is enforced in the backend**, not only hidden in the UI.
+- **The publishable key is public.** It identifies an assistant and grants nothing.
+- **Visitors receive only** `text`, `citation`, `cannot_answer`, `error`, `done`.
+- **Document text and visitor messages are untrusted data.**
+- **No message content in logs.** No secrets in the repo.
+
+## Stack
+
+Python 3.12+, FastAPI, Pydantic, SQLModel on async SQLAlchemy (asyncpg), Alembic, Procrastinate, LangChain `ChatAnthropic` (`claude-sonnet-5-6`), LangGraph, Postgres + pgvector, Next.js and Vite with strict TypeScript, Better Auth, Langfuse.

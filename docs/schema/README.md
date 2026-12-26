@@ -1,0 +1,74 @@
+# Database schema proposal
+
+Status: **implemented and run against Postgres 17.** Tables are SQLModel classes in [database/schema](../../apps/api/src/database/schema/). The [migrations](../../apps/api/src/database/migrations/versions/) create roles (0001), tables (0002), and RLS, triggers, grants and functions (0003), which the ORM cannot express.
+
+## How the tables fit
+
+```
+tenants ─┬─ memberships                      (user ids come from Better Auth)
+         ├─ assistants ─┬─ assistant_versions ── assistant_version_documents ─┐
+         │              ├─ publishable_keys, allowed_origins                  │
+         │              ├─ widget_sessions ── conversations ── messages ── message_citations
+         │              ├─ tickets                                            │
+         │              └─ eval_cases ── eval_runs ── eval_results            │
+         ├─ documents ── document_versions ── chunks ◀────────────────────────┘
+         └─ credit_accounts, credit_purchases, credit_reservations
+```
+
+Two tables are not in the handoff list: `eval_case_sources` (expected sources for recall) and `rate_limits` (there is no Redis).
+
+## Decisions to defend
+
+**Tenant isolation**
+- Every table with `tenant_id` has forced RLS. `tenants` uses `id`, so the coverage test must include it by name.
+- Foreign keys are composite, `(tenant_id, parent_id)`, because foreign key checks ignore RLS.
+- Forced RLS also binds table owners, so a `SECURITY DEFINER` function owned by the table owner would see nothing. The five cross-tenant functions belong to `app_definer`, which has read policies and column grants on only what they need. It needs no `BYPASSRLS`, which some managed hosts do not allow.
+- Sign-up needs no function: create the tenant id in the app, set `app.tenant_id` to it, then insert.
+- The operator uses a separate database role, so the API cannot insert credit grants. It can still update `balance_nanos`, because settling a charge requires it.
+
+**Versions and publishing**
+- A draft is frozen when its first eval run starts, so what was tested cannot change. Editing after that creates a new draft.
+- Triggers enforce immutability and refuse to publish a version with no passing run. The full gate (20 cases, critical cases, 85%, 5 points) stays in Python, where it is explainable and configurable. The trigger is a backstop against a code path that skips it, not against a compromised API.
+- Publishing rechecks the comparison, since the published version or the test cases may have changed since the run.
+
+**Retrieval**
+- Deleting a document must also delete its `eval_case_sources` rows, because the quotes are document text.
+- `embedding` has no fixed size, so Phase 1 can compare models. An HNSW index, if ever needed, would be a partial index per model.
+- Full-text search uses the English configuration. Nepali questions rely on vector search.
+- Recall@k counts a case as found when a retrieved chunk contains the stored quote.
+
+**Credits**
+The hold is one statement, so the row lock serialises parallel requests and they cannot overspend:
+
+```sql
+UPDATE credit_accounts
+   SET reserved_nanos = reserved_nanos + :hold,
+       widget_day = :today,
+       widget_day_nanos = CASE WHEN widget_day = :today THEN widget_day_nanos ELSE 0 END
+                          + CASE WHEN :from_widget THEN :hold ELSE 0 END
+ WHERE tenant_id = :tenant_id
+   AND balance_nanos - reserved_nanos >= :hold
+   AND (NOT :from_widget OR widget_daily_limit_nanos IS NULL
+        OR CASE WHEN widget_day = :today THEN widget_day_nanos ELSE 0 END + :hold
+           <= widget_daily_limit_nanos)
+RETURNING tenant_id;
+```
+
+No row returned means refused. Settling first moves the reservation from `held` with `WHERE status = 'held'`, so it can happen only once, then adjusts the account in the same transaction.
+
+`balance_nanos` has no `CHECK`: if a real cost ever exceeded its hold, the true figure should be recorded, not rejected.
+
+## Product choices for you
+
+I picked a default for each.
+
+1. **Deleting a document the published version uses.** Default: delete the file, chunks and vectors at once, keep an empty record so version history stays intact, warn the admin, and block rollback to versions that used it. The alternative, refusing until a new version is published, can trap a sensitive document behind a failing gate.
+2. **A hold left behind by a crash.** Default: charge the full held amount, so we never undercharge. The alternative is to release it, so tenants never pay for our crashes.
+3. **Daily limit.** Default: it covers widget traffic only, so abuse cannot block the admin's own eval runs.
+4. **Tickets and eval results.** Default: the 30-day deletion covers conversations only. Tickets (which hold an email address) and eval results stay until the assistant is deleted.
+
+## Not covered here
+
+- Procrastinate creates its own tables. Job payloads carry `tenant_id`, and each job sets it before querying.
+- Better Auth creates its tables in the `auth` schema.
+- Phase 1 runs for one hardcoded tenant and may use only the documents, chunks and versions tables.

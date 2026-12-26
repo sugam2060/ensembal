@@ -1,0 +1,26 @@
+# Local development only. Start:  docker compose -f infra/docker-compose.yml up -d --wait
+name: support-platform
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: support
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app}
+    ports:
+      # Loopback only: these passwords are not secrets.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h forces TCP, which is closed while the init scripts are still running.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d support"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:

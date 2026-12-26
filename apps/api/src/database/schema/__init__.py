@@ -1,0 +1,42 @@
+"""Every table. Importing this package registers them all on SQLModel.metadata."""
+
+from database.schema.assistants import Assistant, AssistantVersion, AssistantVersionDocument
+from database.schema.billing import CreditAccount, CreditPurchase, CreditReservation, RateLimit
+from database.schema.documents import Chunk, Document, DocumentVersion
+from database.schema.evals import EvalCase, EvalCaseSource, EvalResult, EvalRun
+from database.schema.tenants import Membership, Tenant
+from database.schema.widget import (
+    AllowedOrigin,
+    Conversation,
+    Message,
+    MessageCitation,
+    PublishableKey,
+    Ticket,
+    WidgetSession,
+)
+
+__all__ = [
+    "AllowedOrigin",
+    "Assistant",
+    "AssistantVersion",
+    "AssistantVersionDocument",
+    "Chunk",
+    "Conversation",
+    "CreditAccount",
+    "CreditPurchase",
+    "CreditReservation",
+    "Document",
+    "DocumentVersion",
+    "EvalCase",
+    "EvalCaseSource",
+    "EvalResult",
+    "EvalRun",
+    "Membership",
+    "Message",
+    "MessageCitation",
+    "PublishableKey",
+    "RateLimit",
+    "Tenant",
+    "Ticket",
+    "WidgetSession",
+]
