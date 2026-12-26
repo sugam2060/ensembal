@@ -58,6 +58,8 @@ No row returned means refused. Settling first moves the reservation from `held` 
 
 `balance_nanos` has no `CHECK`: if a real cost ever exceeded its hold, the true figure should be recorded, not rejected.
 
+Migration 0006 lets the app update `memberships.name`, so a rename reaches the member lists. It runs under RLS, one tenant at a time.
+
 ## Added for accounts and workspaces (migration 0004)
 
 - `assistant_members`, `invitations`, `invitation_assistants`.

@@ -8,10 +8,11 @@ import { AccountSwitcher } from "@/components/dashboard/account-switcher";
 import { UserMenu } from "@/components/dashboard/user-menu";
 import { cn } from "@/lib/utils";
 import type { Account } from "@/types/account/account";
+import type { MenuUser } from "@/types/auth/menu-user";
 
-type Props = { account: Account; email: string; onNavigate?: () => void };
+type Props = { account: Account; user: MenuUser; onNavigate?: () => void };
 
-export function SidebarContent({ account, email, onNavigate }: Props) {
+export function SidebarContent({ account, user, onNavigate }: Props) {
   const path = usePathname();
   const base = `/accounts/${account.id}`;
   const links = [
@@ -52,7 +53,9 @@ export function SidebarContent({ account, email, onNavigate }: Props) {
           </Link>
         ))}
       </nav>
-      <UserMenu email={email} className="mt-auto w-full" />
+      <UserMenu user={user}
+        account={account}
+        {...(onNavigate ? { onNavigate } : {})} className="mt-auto w-full" />
     </div>
   );
 }

@@ -61,11 +61,19 @@ A database volume created before the `dashboard` login existed needs it once: se
 
 ## Registration
 
-Step 1 asks for the organization name, step 2 for the owner. The account needs a signed-in
-owner with a confirmed email, so the name waits in the browser and the home page creates the
+Step 1 asks for the organization name and website (optional), step 2 for the owner. The website
+is saved on the account; it is meant to pre-fill the widget's allowed domain later. The account needs a signed-in
+owner with a confirmed email, so both wait in the browser and the home page creates the
 account after sign-in. Confirmed on another device, the owner is asked for the name again. After
 Google the owner's email was not known when the name was saved, so it is only pre-filled and the
 owner confirms it: on a shared browser it may be someone else's.
+
+## Avatar menu and settings
+
+The menu shows the name, photo (from Google) and the role in the organization being viewed, not
+the email. `/settings` is the person's own name and password. `/accounts/<id>/settings` is the
+organization's name and website, for owners and admins. A rename also calls `POST /v1/me/sync`,
+which copies the name from the login token into the member lists.
 
 ## Checks
 

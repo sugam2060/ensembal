@@ -1,6 +1,7 @@
 """Creating an account and joining one by invitation."""
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -179,3 +180,46 @@ async def test_one_address_cannot_be_flooded_with_invitations(world: World) -> N
 
     assert statuses == [201] * limit + [429]
     assert len(world.sent) == limit
+
+
+async def test_organization_settings_are_saved(world: World) -> None:
+    url = f"/v1/tenants/{world.tenant_id}"
+    body = {"name": "  Acme Support  ", "website_url": "https://acme.example.com"}
+
+    status, saved = await world.call("admin", "PUT", url, body)
+
+    assert status == 200 and isinstance(saved, dict)
+    assert saved["name"] == "Acme Support"
+    assert saved["website_url"] == "https://acme.example.com/"
+    assert (await world.call("admin", "GET", url))[1] == saved
+    _, cleared = await world.call("owner", "PUT", url, {"name": "Acme", "website_url": None})
+    assert isinstance(cleared, dict) and cleared["website_url"] is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"name": "  ", "website_url": None},
+        {"name": "a\x00b", "website_url": None},
+        {"name": "Ok", "website_url": "javascript:alert(1)"},
+        {"name": "Ok"},
+    ],
+)
+async def test_bad_organization_settings_are_rejected(world: World, bad: object) -> None:
+    status, _ = await world.call("owner", "PUT", f"/v1/tenants/{world.tenant_id}", bad)
+
+    assert status == 422
+
+
+async def test_a_new_name_reaches_every_membership(world: World) -> None:
+    person = world.users["editor"]
+    world.users["editor"] = replace(person, name="Edith Renamed")
+
+    status, _ = await world.call("editor", "POST", "/v1/me/sync")
+
+    assert status == 204
+    _, members = await world.call("owner", "GET", f"/v1/tenants/{world.tenant_id}/members")
+    assert isinstance(members, list)
+    names = {m["user_id"]: m["name"] for m in members}
+    assert names[person.id] == "Edith Renamed"
+    assert names[world.users["viewer"].id] == "viewer"

@@ -12,7 +12,7 @@ export default async function AccountLayout({
   const session = await requireSession();
   const account = await read(apiPath`/v1/tenants/${tenantId}`, accountSchema);
   return (
-    <AppShell account={account} email={session.user.email}>
+    <AppShell account={account} user={{ name: session.user.name, image: session.user.image }}>
       {children}
     </AppShell>
   );
