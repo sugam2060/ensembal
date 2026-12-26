@@ -14,6 +14,7 @@ from core.logs import RequestLog, setup_logging
 from core.tracing import flush_traces
 from database.db_engine import dispose_engine
 from llm.metered import drain
+from widget.stream import drain as drain_replies
 
 
 @asynccontextmanager
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Again: `fastapi run` imports the app first and configures logging after.
     setup_logging()
     yield
+    await drain_replies()  # before the model calls they are made of
     await drain()
     flush_traces()
     await dispose_engine()

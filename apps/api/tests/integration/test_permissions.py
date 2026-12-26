@@ -38,6 +38,24 @@ MATRIX: list[tuple[str, str, object, tuple[int, ...]]] = [
     # Nothing is uploaded, so an allowed search finds nothing and pays nothing.
     ("POST", W + "/search", {"question": "returns?"}, (200, 200, 200, 403, 404, 404)),
     ("POST", W + "/chat", {"question": "returns?"}, (409, 409, 409, 403, 404, 404)),
+    # the seeded assistants have no draft, so there is nothing to publish yet
+    ("GET", W + "/widget", None, (200, 200, 200, 200, 404, 404)),
+    ("PUT", W + "/widget/origins", {"origins": []}, (200, 200, 200, 403, 404, 404)),
+    # no credit has been given to this assistant yet
+    ("PUT", W + "/widget/limit", {"credits": 1}, (409, 409, 403, 403, 403, 404)),
+    ("POST", W + "/widget/key", None, (200, 200, 200, 403, 404, 404)),
+    ("DELETE", W + "/widget/key", None, (200, 200, 200, 403, 404, 404)),
+    ("GET", W + "/widget/tickets", None, (200, 200, 200, 403, 404, 404)),
+    (
+        "PUT",
+        W + "/widget/tickets/{ticket_id}",
+        {"status": "closed"},
+        (404, 404, 404, 403, 404, 404),
+    ),
+    ("GET", W + "/publishing", None, (409, 409, 409, 409, 404, 404)),
+    ("POST", W + "/publishing", None, (409, 409, 409, 403, 404, 404)),
+    ("POST", W + "/publishing/versions/{version_id}", None, (404, 404, 404, 403, 404, 404)),
+    ("DELETE", W + "/publishing", None, (409, 409, 409, 403, 404, 404)),
     ("GET", W + "/evals/cases?suite=rag", None, (200, 200, 200, 200, 404, 404)),
     (
         "POST",
@@ -111,6 +129,15 @@ NOT_ACCOUNT_SCOPED = {
     ("POST", "/v1/invitations/accept"),
     ("GET", "/v1/models"),  # covered in test_catalogue.py
 }
+# A website's visitors, not signed in: a session token guards them (test_widget.py).
+PUBLIC = {
+    ("GET", "/v1/widget/{key}/appearance"),
+    ("POST", "/v1/widget/{key}/sessions"),
+    ("OPTIONS", "/v1/widget/{key}/sessions"),
+    ("POST", "/v1/widget/{key}/chat"),
+    ("GET", "/v1/widget/{key}/conversation"),
+    ("POST", "/v1/widget/{key}/tickets"),
+}
 
 
 @pytest.fixture
@@ -139,6 +166,8 @@ async def fill(world: World, path: str) -> str:
         document_id=uuid4(),
         case_id=uuid4(),
         run_id=uuid4(),
+        version_id=uuid4(),
+        ticket_id=uuid4(),
     )
 
 
@@ -165,7 +194,7 @@ async def test_the_matrix_covers_every_v1_route() -> None:
         for method in operations
     }
 
-    assert served == listed
+    assert served == listed | PUBLIC
 
 
 async def test_workspace_members_cannot_reach_the_other_workspace(world: World) -> None:

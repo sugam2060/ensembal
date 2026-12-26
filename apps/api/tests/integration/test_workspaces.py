@@ -26,7 +26,13 @@ async def test_a_new_workspace_has_a_draft_with_defaults(world: World) -> None:
     _, detail = await world.call("owner", "GET", f"{url(world)}/{created['id']}")
     assert detail == created
     assert created["position"] == "right"
-    assert created["theme"] == {"primary_color": "#5e6ad2"}
+    assert created["theme"] == {
+        "primary_color": "#5e6ad2",
+        "mode": "auto",
+        "corners": "round",
+        "title": "",
+        "suggestions": [],
+    }
     assert created["draft"] == {
         "number": 1,
         "instructions": "",
@@ -48,7 +54,13 @@ async def test_chosen_settings_are_saved(world: World) -> None:
         "instructions": "Answer about returns only.",
         "greeting": "Hi there",
         "position": "left",
-        "theme": {"primary_color": "#112233"},
+        "theme": {
+            "primary_color": "#112233",
+            "mode": "dark",
+            "corners": "square",
+            "title": "Returns help",
+            "suggestions": ["Where is my parcel?"],
+        },
         "tuning": {
             "retrieval_top_k": 30,
             "rerank_top_n": 8,
@@ -79,6 +91,8 @@ async def test_chosen_settings_are_saved(world: World) -> None:
         {"position": "top"},
         {"temperature": 0.2},
         {"theme": {"primary_color": "red"}},
+        {"theme": {"title": "a\u0000b"}},
+        {"theme": {"suggestions": ["a\u0000b"]}},
         {"theme": {"primary_color": "#5e6ad2;background:url(//x)"}},
         {"theme": {"css": "body{display:none}"}},
         {"tuning": {"effort": "max"}},

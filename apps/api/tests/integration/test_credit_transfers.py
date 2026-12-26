@@ -31,6 +31,11 @@ async def test_a_large_hold_can_be_taken_and_settled() -> None:
     async with get_session_factory()() as session:
         set_tenant(session, tenant_id)
         await CreditService().allocate(session, tenant_id, assistant, 1000 * CREDIT, "test")
+    async with get_session_factory()() as session:
+        set_tenant(session, tenant_id)
+        # Above the daily limit a new assistant starts with.
+        await CreditService().set_widget_limit(session, assistant, None)
+        await session.commit()
     price = Price(input=0, output=12_500_000, cached_input=0, cache_write=0)
     sessions = get_session_factory()
 

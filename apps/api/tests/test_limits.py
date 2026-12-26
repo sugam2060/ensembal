@@ -5,6 +5,7 @@ from httpx import ASGITransport, AsyncClient
 
 from core.limits import MAX_BODY_BYTES
 from main import app
+from widget.service import network_of
 
 pytestmark = pytest.mark.anyio
 
@@ -23,3 +24,9 @@ async def test_a_body_over_the_limit_is_refused_before_it_is_read() -> None:
         streamed = await client.post(URL, content=endless(), headers=form)
 
     assert (declared.status_code, streamed.status_code) == (413, 413)
+
+
+def test_an_ipv6_visitor_is_counted_by_their_network() -> None:
+    assert network_of("2001:db8:1:2:aaaa::1") == network_of("2001:db8:1:2:bbbb::2")
+    assert network_of("2001:db8:1:3::1") != network_of("2001:db8:1:2::1")
+    assert network_of("203.0.113.7") == "203.0.113.7"

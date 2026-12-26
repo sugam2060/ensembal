@@ -46,7 +46,7 @@ def chat_client(provider: str, model_id: str, *, max_output: int, effort: str) -
         return ChatAnthropic(api_key=key, **options)
     if provider == "openai":
         key = _key(settings.openai_api_key, "OPENAI_API_KEY")
-        return ChatOpenAI(api_key=key, use_responses_api=True, **options)
+        return ChatOpenAI(api_key=key, use_responses_api=True, stream_usage=True, **options)
     raise ValueError(f"no chat client for {provider}")
 
 
@@ -112,7 +112,9 @@ def metered_parser(sessions: ledger.Sessions, tenant_id: UUID, assistant_id: UUI
     )
 
 
-async def metered_embedder(sessions: ledger.Sessions, payer: ledger.Payer) -> MeteredEmbedder:
+async def metered_embedder(
+    sessions: ledger.Sessions, payer: ledger.Payer, *, from_widget: bool = False
+) -> MeteredEmbedder:
     settings = get_settings()
     async with sessions() as session:
         price = await CatalogueService().embedding_price(session, settings.embedding_model)
@@ -124,6 +126,7 @@ async def metered_embedder(sessions: ledger.Sessions, payer: ledger.Payer) -> Me
         model_id=settings.embedding_model,
         price=price,
         markup_percent=settings.credit_markup_percent,
+        from_widget=from_widget,
     )
 
 
@@ -142,7 +145,11 @@ def require_search_keys() -> None:
 
 
 async def metered_reranker(
-    sessions: ledger.Sessions, payer: ledger.Payer, *, waits: Sequence[int] = QUICK
+    sessions: ledger.Sessions,
+    payer: ledger.Payer,
+    *,
+    waits: Sequence[int] = QUICK,
+    from_widget: bool = False,
 ) -> MeteredReranker:
     settings = get_settings()
     async with sessions() as session:
@@ -156,4 +163,5 @@ async def metered_reranker(
         price=price,
         markup_percent=settings.credit_markup_percent,
         waits=waits,
+        from_widget=from_widget,
     )

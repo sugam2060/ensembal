@@ -195,7 +195,7 @@ rewrite question (only when there is history) → retrieve → answer OR cannot_
 - When it can't answer, the widget offers a contact form that creates a ticket for the tenant.
 - Treat document text and visitor messages as untrusted data in the prompt. Version 1 has no tools that change anything, which limits the damage from prompt injection.
 
-Built, with up to two further searches by the model ([decision 0015](decisions/0015-support-agent.md)); streaming and ticket creation come with the widget.
+Built, with up to two further searches by the model ([decision 0015](decisions/0015-support-agent.md)); streaming, memory and tickets are built too ([decision 0018](decisions/0018-widget-api.md)).
 
 ### 3.7 Streaming
 
@@ -235,7 +235,7 @@ Keep these numbers configurable. LLM results vary between runs, so do not block 
 
 Write a small eval runner of our own instead of starting with a framework. The gate has to be explainable, and the runner is little code.
 
-Built as two suites, retrieval and agent, with our runner and gate and RAGAS for the judged scores ([decision 0016](decisions/0016-evals.md)).
+Built as two suites, retrieval and agent, with our runner and gate and RAGAS for the judged scores ([decision 0016](decisions/0016-evals.md)). Both suites must now pass at 90% to publish ([decision 0017](decisions/0017-publishing.md)).
 
 ### 3.10 Files and privacy
 

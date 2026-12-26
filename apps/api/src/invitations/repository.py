@@ -49,21 +49,6 @@ async def lock_pending(session: AsyncSession, email: str) -> Invitation | None:
     return (await session.exec(query)).first()
 
 
-async def count_hit(session: AsyncSession, bucket: str) -> int:
-    """Count one use in the current hour and return the total, in one statement."""
-    connection = await session.connection()
-    result = await connection.execute(
-        text(
-            "INSERT INTO rate_limits (bucket, window_start) "
-            "VALUES (:bucket, date_trunc('hour', now())) "
-            "ON CONFLICT (bucket, window_start) DO UPDATE SET hits = rate_limits.hits + 1 "
-            "RETURNING hits"
-        ),
-        {"bucket": bucket},
-    )
-    return int(result.scalar_one())
-
-
 async def pending(session: AsyncSession) -> Sequence[tuple[Invitation, str | None]]:
     """Each with how its email is doing; None once that record has been purged."""
     query = (

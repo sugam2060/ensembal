@@ -3,7 +3,16 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger, CheckConstraint, Index, LargeBinary, Text, UniqueConstraint, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Index,
+    Integer,
+    LargeBinary,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlmodel import Field, SQLModel
 
 from database.schema.base import (
@@ -80,6 +89,12 @@ class Conversation(SQLModel, table=True):
     assistant_id: UUID
     widget_session_id: UUID | None = None
     source: str = text_field()
+    origin: str | None = text_field(default=None)
+    # The visitor holds the key itself: it is what lets them carry the chat on.
+    resume_hash: bytes | None = Field(default=None, sa_type=LargeBinary, unique=True)
+    summary: str | None = db_default("''", Text)  # of the turns no longer sent whole
+    summarized: int | None = db_default("0", Integer)  # how many messages that covers
+    answering_since: datetime | None = timestamp()  # one reply at a time
     created_at: datetime | None = now_on_insert()
     last_message_at: datetime | None = now_on_insert()
 
@@ -94,12 +109,21 @@ class Message(SQLModel, table=True):
         CheckConstraint("status IN ('complete', 'cannot_answer', 'error')", name="status"),
         CheckConstraint("cost_nanos >= 0", name="cost"),
         Index(None, "tenant_id", "conversation_id", "created_at"),
+        Index(
+            "messages_client_key",
+            "tenant_id",
+            "conversation_id",
+            "client_id",
+            unique=True,
+            postgresql_where=text("role = 'user'"),
+        ),
     )
 
     id: UUID = uuid_pk()
     tenant_id: UUID
     conversation_id: UUID
     assistant_version_id: UUID
+    client_id: UUID | None = None
     role: str = text_field()
     content: str = text_field()
     status: str | None = db_default("'complete'", Text)

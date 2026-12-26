@@ -13,7 +13,7 @@ from sqlalchemy.orm import defer
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from database.schema import Chunk, Document, DocumentVersion
+from database.schema import AssistantVersionDocument, Chunk, Document, DocumentVersion
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,7 @@ def live_versions(assistant_id: UUID) -> Any:
 
     Each search reads it in the same statement as the chunks, so a document replaced
     while the question was being embedded is found in its new form, not lost.
-    A published assistant version will pass its own frozen list instead.
+    A published assistant version searches `published_versions` instead.
     """
     return (
         select(col(DocumentVersion.id))
@@ -45,6 +45,38 @@ def live_versions(assistant_id: UUID) -> Any:
         )
         .order_by(col(DocumentVersion.document_id), col(DocumentVersion.number).desc())
         .ext(distinct_on(col(DocumentVersion.document_id)))
+    )
+
+
+def published_versions(assistant_id: UUID, version_id: UUID) -> Any:
+    """The document versions a published assistant version froze, less what was deleted."""
+    return (
+        select(col(DocumentVersion.id))
+        .join(Document, col(Document.id) == col(DocumentVersion.document_id))
+        .join(
+            AssistantVersionDocument,
+            col(AssistantVersionDocument.document_version_id) == col(DocumentVersion.id),
+        )
+        .where(
+            col(AssistantVersionDocument.assistant_id) == assistant_id,
+            col(AssistantVersionDocument.assistant_version_id) == version_id,
+            col(Document.deleted_at).is_(None),
+            col(DocumentVersion.content_deleted_at).is_(None),
+        )
+    )
+
+
+def listed_versions(assistant_id: UUID, version_ids: Sequence[UUID]) -> Any:
+    """These document versions and no newer ones, less what was deleted."""
+    return (
+        select(col(DocumentVersion.id))
+        .join(Document, col(Document.id) == col(DocumentVersion.document_id))
+        .where(
+            col(Document.assistant_id) == assistant_id,
+            col(DocumentVersion.id).in_(version_ids),
+            col(Document.deleted_at).is_(None),
+            col(DocumentVersion.content_deleted_at).is_(None),
+        )
     )
 
 
@@ -134,3 +166,12 @@ async def live_documents(session: AsyncSession, assistant_id: UUID) -> list[UUID
         col(Document.assistant_id) == assistant_id, col(Document.deleted_at).is_(None)
     )
     return [found for found in (await session.exec(query)).all() if found is not None]
+
+
+async def documents_of(session: AsyncSession, chunk_ids: Sequence[UUID]) -> dict[UUID, UUID]:
+    query = (
+        select(col(Chunk.id), col(DocumentVersion.document_id))
+        .join(DocumentVersion, col(DocumentVersion.id) == col(Chunk.document_version_id))
+        .where(col(Chunk.id).in_(chunk_ids))
+    )
+    return {chunk: document for chunk, document in (await session.exec(query)).all()}

@@ -1,14 +1,38 @@
 import { z } from "zod";
 
-export const workspaceSchema = z.object({ id: z.uuid(), name: z.string(), can_edit: z.boolean() });
+export const workspaceSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  can_edit: z.boolean(),
+});
 export const workspaceListSchema = z.array(workspaceSchema);
 
 export type Workspace = z.infer<typeof workspaceSchema>;
 
 export const positionSchema = z.enum(["left", "right"]);
 
+export const MODES = {
+  auto: "Match the visitor",
+  light: "Light",
+  dark: "Dark",
+} as const;
+export const CORNERS = {
+  round: "Round",
+  soft: "Soft",
+  square: "Square",
+} as const;
+export const MAX_SUGGESTIONS = 3;
+
 const themeSchema = z.object({
   primary_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a color like #5e6ad2"),
+  mode: z.enum(["auto", "light", "dark"]),
+  corners: z.enum(["round", "soft", "square"]),
+  title: z.string().max(60, "At most 60 characters"),
+  suggestions: z
+    .array(z.string().max(120, "At most 120 characters"))
+    .max(MAX_SUGGESTIONS)
+    // The form has a box for each: the empty ones are left out.
+    .transform((all) => all.map((one) => one.trim()).filter(Boolean)),
 });
 
 const count = (min: number, max: number) =>
@@ -27,11 +51,18 @@ const answerShape = {
 
 const withinRetrieved = (tuning: { retrieval_top_k: number; rerank_top_n: number }) =>
   tuning.rerank_top_n <= tuning.retrieval_top_k;
-const RERANK = { path: ["rerank_top_n"], error: "Cannot be more than the passages retrieved" };
+const RERANK = {
+  path: ["rerank_top_n"],
+  error: "Cannot be more than the passages retrieved",
+};
 
 // With how documents are processed, which is set only when the assistant is created.
 const tuningSchema = z
-  .object({ ...answerShape, chunk_tokens: count(100, 1500), describe_figures: z.boolean() })
+  .object({
+    ...answerShape,
+    chunk_tokens: count(100, 1500),
+    describe_figures: z.boolean(),
+  })
   .refine(withinRetrieved, RERANK);
 
 export const workspaceDetailSchema = workspaceSchema.extend({

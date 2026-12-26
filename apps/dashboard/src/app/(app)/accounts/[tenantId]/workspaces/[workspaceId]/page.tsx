@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { LuArrowLeft, LuFileText, LuMessageSquare, LuPencil, LuSearch } from "react-icons/lu";
 
+import { PublishPanel } from "@/components/PublishComponents/publish-panel";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { WidgetPanel } from "@/components/WidgetComponents/widget-panel";
 import { WorkspaceSettings } from "@/components/WorkspaceComponents/workspace-settings";
 import { read } from "@/lib/api";
 import { apiPath } from "@/lib/api-path";
@@ -24,7 +26,9 @@ export default async function WorkspacePage({ params }: Props) {
     <>
       <PageHeader
         title={workspace.name}
-        description={workspace.can_edit ? "You can edit this assistant" : "You have read-only access"}
+        description={
+          workspace.can_edit ? "You can edit this assistant" : "You have read-only access"
+        }
         action={
           <div className="flex gap-2">
             <Button asChild variant="ghost">
@@ -66,6 +70,8 @@ export default async function WorkspacePage({ params }: Props) {
           </div>
         }
       />
+      <PublishPanel tenantId={tenantId} assistantId={workspaceId} canEdit={workspace.can_edit} />
+      <WidgetPanel tenantId={tenantId} assistantId={workspaceId} canEdit={workspace.can_edit} />
       <WorkspaceSettings workspace={workspace} models={models} />
     </>
   );

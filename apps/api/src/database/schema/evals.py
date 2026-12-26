@@ -98,7 +98,6 @@ class EvalRun(SQLModel, table=True):
         CheckConstraint("status IN ('queued', 'running', 'completed', 'failed')", name="status"),
         CheckConstraint("gate_passed IS NULL OR status = 'completed'", name="gate_passed"),
         CheckConstraint("suite IN ('rag', 'agent')", name="suite"),
-        CheckConstraint("gate_passed IS NULL OR suite = 'agent'", name="agent_gate"),
         CheckConstraint("case_count >= 0 AND pass_count >= 0", name="counts"),
         CheckConstraint("critical_failures >= 0", name="critical_failures"),
         CheckConstraint("pass_count <= case_count", name="pass_count"),

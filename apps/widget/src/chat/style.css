@@ -1,0 +1,416 @@
+/* The business brings one color. Everything else stays quiet around it. System fonts:
+   nothing is loaded from anywhere else, so a visitor is not tracked and nothing flashes. */
+:root {
+  color-scheme: light dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body,
+.chat {
+  height: 100%;
+}
+
+.chat {
+  --paper: light-dark(#ffffff, #15181e);
+  --wash: light-dark(#f1f3f7, #222732);
+  --ink: light-dark(#151922, #edf0f5);
+  --soft: light-dark(#586172, #9ca6b8);
+  --rule: light-dark(#dfe4ec, #303746);
+  --bad: light-dark(#a4262c, #ffb4ab);
+  /* The business's color, pulled toward the ink until it reads as text on the paper. */
+  --accent-ink: color-mix(in oklab, var(--accent) 65%, var(--ink));
+  --radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    15px/1.55 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.chat[data-mode="light"] {
+  color-scheme: light;
+}
+.chat[data-mode="dark"] {
+  color-scheme: dark;
+}
+.chat[data-corners="soft"] {
+  --radius: 8px;
+}
+.chat[data-corners="square"] {
+  --radius: 2px;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 10px 18px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+header button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: var(--radius);
+  color: var(--on-accent);
+}
+
+header button:hover {
+  background: color-mix(in srgb, var(--on-accent) 16%, transparent);
+}
+
+header button:focus-visible {
+  outline-color: var(--on-accent);
+}
+
+.log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 18px;
+}
+
+/* The greeting is the one large thing, and it sits where the answer will be typed. */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: auto;
+}
+
+.welcome > p {
+  max-width: 16ch;
+  font-size: 27px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.suggestions button {
+  padding: 8px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.suggestions button:hover {
+  border-color: var(--accent-ink);
+  background: var(--wash);
+}
+
+/* Once something has been said, it steps back to being the first line of the chat. */
+.welcome:not(:only-child) > p {
+  max-width: none;
+  font-size: 17px;
+}
+
+/* The visitor speaks in a bubble; an answer is set as a page, with its sources under it. */
+.from-visitor {
+  align-self: flex-end;
+  max-width: 82%;
+  padding: 9px 14px;
+  border-radius: var(--radius);
+  border-bottom-right-radius: 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+  white-space: pre-wrap;
+}
+
+.from-assistant {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 100%;
+}
+
+ul,
+ol {
+  padding-left: 20px;
+}
+
+pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--wash);
+  font-size: 13px;
+}
+
+code {
+  font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
+  font-size: 0.92em;
+}
+
+a {
+  color: var(--accent-ink);
+  text-underline-offset: 2px;
+}
+
+.cite {
+  display: inline-block;
+  min-width: 17px;
+  margin-left: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--accent) 16%, var(--paper));
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 17px;
+  text-align: center;
+  vertical-align: 2px;
+}
+
+.sources {
+  align-self: stretch;
+  padding: 8px 0 0 22px;
+  border-top: 1px solid var(--rule);
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.sources li::marker {
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+
+.copy {
+  padding: 2px 0;
+  color: var(--soft);
+  font-size: 12.5px;
+}
+
+.copy:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.streaming > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  margin-left: 3px;
+  background: var(--accent-ink);
+  vertical-align: text-bottom;
+  animation: blink 1s steps(2, start) infinite;
+}
+
+.typing {
+  display: flex;
+  gap: 5px;
+  padding: 9px 0;
+}
+
+.typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--soft);
+  animation: bob 1.1s ease-in-out infinite;
+}
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes bob {
+  40% {
+    translate: 0 -5px;
+  }
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.problem {
+  color: var(--bad);
+}
+
+.action {
+  padding: 7px 14px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.ticket {
+  display: flex;
+  align-self: stretch;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--wash);
+}
+
+.ticket label {
+  display: flex;
+  align-self: stretch;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ticket input,
+.ticket textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  font-weight: 400;
+  font-size: 15px;
+  resize: vertical;
+}
+
+.note {
+  color: var(--soft);
+  font-size: 12.5px;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0 12px 12px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--rule);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--wash);
+}
+
+.composer:focus-within {
+  border-color: var(--accent-ink);
+}
+
+.composer textarea {
+  flex: 1;
+  max-height: 120px;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  resize: none;
+}
+
+.composer button {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Phones zoom the page into a field with smaller text than this. */
+@media (pointer: coarse) {
+  .composer textarea,
+  .ticket input,
+  .ticket textarea {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}

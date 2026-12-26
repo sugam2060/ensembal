@@ -40,6 +40,7 @@ class MeteredEmbedder:
     model_id: str
     price: Price
     markup_percent: int = 100
+    from_widget: bool = False  # counts against the daily limit
     spent_nanos: int = 0  # settled by this instance
 
     async def embed(self, texts: Sequence[str]) -> list[list[float]]:
@@ -53,6 +54,7 @@ class MeteredEmbedder:
             price=self.price,
             markup_percent=self.markup_percent,
             amount=hold_amount(self.price, bound, 0, self.markup_percent),
+            from_widget=self.from_widget,
         )
         try:
             reply = await self.client.embeddings.create(model=self.model_id, input=list(texts))

@@ -6,6 +6,12 @@ export const queryKeys = {
   invitations: (tenantId: string) => ["accounts", tenantId, "invitations"] as const,
   documents: (tenantId: string, assistantId: string) =>
     ["accounts", tenantId, "workspaces", assistantId, "documents"] as const,
+  publishing: (tenantId: string, assistantId: string) =>
+    ["accounts", tenantId, "workspaces", assistantId, "publishing"] as const,
+  widget: (tenantId: string, assistantId: string) =>
+    ["accounts", tenantId, "workspaces", assistantId, "widget"] as const,
+  tickets: (tenantId: string, assistantId: string) =>
+    ["accounts", tenantId, "workspaces", assistantId, "tickets"] as const,
   evals: (tenantId: string, assistantId: string, ...rest: string[]) =>
     ["accounts", tenantId, "workspaces", assistantId, "evals", ...rest] as const,
   workspaceMembers: (tenantId: string, assistantId: string) =>

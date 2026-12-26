@@ -6,6 +6,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 MAX_BODY_BYTES = 21 * 1024 * 1024  # the largest upload and the form around it
 TOO_LARGE = "the request is too large"
+WIDGET_BODY_BYTES = 16 * 1024
 
 
 class BodyLimit:
@@ -17,8 +18,10 @@ class BodyLimit:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        # Public routes take a short message, nothing like an upload.
+        limit = WIDGET_BODY_BYTES if scope["path"].startswith("/v1/widget/") else self.limit
         declared = dict(scope["headers"]).get(b"content-length", b"")
-        if declared.isdigit() and int(declared) > self.limit:
+        if declared.isdigit() and int(declared) > limit:
             await JSONResponse({"detail": TOO_LARGE}, status_code=413)(scope, receive, send)
             return
         read = 0
@@ -27,7 +30,7 @@ class BodyLimit:
             nonlocal read
             message = await receive()
             read += len(message.get("body", b""))
-            if read > self.limit:
+            if read > limit:
                 raise HTTPException(413, TOO_LARGE)
             return message
 

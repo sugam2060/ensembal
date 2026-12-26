@@ -53,6 +53,7 @@ class Model:
         self.cases: list[dict[str, Any]] = []
         self.judged: list[str] = []
         self.answer_is_right = True
+        self.context_is_relevant = True
         self.voyage: Voyage
 
     def bind_tools(self, tools: Sequence[Any]) -> "Model":
@@ -71,7 +72,9 @@ class Model:
             "Improved": {"question": "How long do refunds take?", "reference_answer": "A week."},
             "ContextPrecisionOutput": {"reason": "r", "verdict": 1},
             "ContextRecallOutput": {
-                "classifications": [{"statement": "s", "reason": "r", "attributed": 1}]
+                "classifications": [
+                    {"statement": "s", "reason": "r", "attributed": int(self.context_is_relevant)}
+                ]
             },
             "StatementGeneratorOutput": {"statements": ["Refunds take a week."]},
             "NLIStatementOutput": {"statements": [{"statement": "s", "reason": "r", "verdict": 1}]},
@@ -192,7 +195,7 @@ async def test_a_retrieval_run_scores_every_case(world: World, model: Model) -> 
     report = await run(world, "rag")
 
     assert report["status"] == "completed", report
-    assert report["gate_passed"] is None and report["pass_count"] == 1
+    assert report["gate_passed"] is False and report["pass_count"] == 1  # one case is too few
     [result] = report["results"]
     assert result["scores"] == {
         "recall": 1.0,
@@ -452,3 +455,27 @@ async def test_a_run_waits_out_a_rate_limit_longer_than_chat_would(
 
     assert result["passed"] is True
     assert waited == [20, 30, 40]
+
+
+@pytest.mark.parametrize("wanted", [False, True])
+async def test_eval_text_reaches_tracing_only_if_the_operator_asks(
+    world: World, model: Model, monkeypatch: pytest.MonkeyPatch, wanted: bool
+) -> None:
+    from evals import runner
+
+    if wanted:
+        monkeypatch.setattr(get_settings(), "eval_trace_text", True)
+    asked: list[bool] = []
+    real = factory.metered_chat
+
+    async def spied(*args: Any, **kwargs: Any) -> Any:
+        asked.append(kwargs["trace_text"])
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "metered_chat", spied)
+    await document(world)
+    await call(world, "POST", "/cases", case("Refunds?"), expect=201)
+
+    await run(world, "agent")
+
+    assert asked == [wanted]

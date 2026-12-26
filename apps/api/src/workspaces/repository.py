@@ -28,3 +28,22 @@ async def draft_of(session: AsyncSession, assistant_id: UUID) -> AssistantVersio
         AssistantVersion.assistant_id == assistant_id, AssistantVersion.status == "draft"
     )
     return (await session.exec(query)).first()
+
+
+async def assistant_of(
+    session: AsyncSession, assistant_id: UUID, *, hold: bool = False
+) -> Assistant | None:
+    """`hold` locks it, so its draft cannot be changed and published at once."""
+    query = select(Assistant).where(col(Assistant.id) == assistant_id)
+    if hold:
+        query = query.with_for_update(key_share=True).execution_options(populate_existing=True)
+    return (await session.exec(query)).first()
+
+
+async def frozen_versions(session: AsyncSession, assistant_id: UUID) -> Sequence[AssistantVersion]:
+    query = (
+        select(AssistantVersion)
+        .where(AssistantVersion.assistant_id == assistant_id, AssistantVersion.status == "frozen")
+        .order_by(col(AssistantVersion.number).desc())
+    )
+    return (await session.exec(query)).all()

@@ -26,7 +26,11 @@ x-ai: &ai
   R2_BUCKET: ${R2_BUCKET:-}
 
 x-api: &api
-  build: ./apps/api
+  build:
+    context: ./apps/api
+    # The chat widget is built into the API's image, which serves it.
+    additional_contexts:
+      widget-src: ./apps/widget
   image: support-platform-api
   environment:
     <<: *ai
@@ -36,6 +40,7 @@ x-api: &api
     AUTH_AUDIENCE: http://localhost:${DASHBOARD_PORT:-3000}
     DASHBOARD_URL: http://localhost:${DASHBOARD_PORT:-3000}
     DOCS_ENABLED: "true"
+    PUBLIC_URL: http://localhost:${API_PORT:-8000}
 
 services:
   # Runs once and exits. Only this container gets the superuser connection.

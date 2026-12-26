@@ -59,7 +59,10 @@ class AssistantCredit(SQLModel, table=True):
     assistant_id: UUID = Field(primary_key=True)
     balance_nanos: int | None = db_default("0", BigInteger)
     held_nanos: int | None = db_default("0", BigInteger)
-    widget_daily_limit_nanos: int | None = Field(default=None, sa_type=BigInteger)
+    # Null is no limit. A new assistant starts with one, so a public widget cannot empty it.
+    widget_daily_limit_nanos: int | None = Field(
+        default=None, sa_type=BigInteger, sa_column_kwargs={"server_default": "2000000000"}
+    )
     widget_day: date | None = db_default("(now() AT TIME ZONE 'utc')::date", Date)
     widget_day_nanos: int | None = db_default("0", BigInteger)
 
@@ -114,7 +117,7 @@ class CreditReservation(SQLModel, table=True):
         Index("credit_reservations_assistant_idx", "tenant_id", "assistant_id"),
         CheckConstraint(
             "purpose IN ('rewrite', 'answer', 'judge', 'case_generation', 'embedding', "
-            "'caption', 'rerank', 'parse')",
+            "'caption', 'rerank', 'parse', 'summary')",
             name="purpose",
         ),
         CheckConstraint("status IN ('held', 'settled', 'expired')", name="status"),

@@ -6,7 +6,7 @@ import { read } from "@/lib/api";
 import { apiPath } from "@/lib/api-path";
 import { requireSession } from "@/lib/session";
 import { modelListSchema } from "@/types/model/model";
-import { workspaceDetailSchema } from "@/types/workspace/workspace";
+import { MAX_SUGGESTIONS, workspaceDetailSchema } from "@/types/workspace/workspace";
 
 type Props = PageProps<"/accounts/[tenantId]/workspaces/[workspaceId]/edit">;
 
@@ -36,7 +36,14 @@ export default async function EditAssistant({ params }: Props) {
           model: draft.model,
           greeting: workspace.greeting,
           position: workspace.position,
-          theme: workspace.theme,
+          theme: {
+            ...workspace.theme,
+            // One box for each, filled or not.
+            suggestions: Array.from(
+              { length: MAX_SUGGESTIONS },
+              (_, index) => workspace.theme.suggestions[index] ?? "",
+            ),
+          },
           tuning: draft.tuning,
         }}
       />

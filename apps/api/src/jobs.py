@@ -20,6 +20,7 @@ from evals import tasks as eval_tasks
 from ingestion import tasks as ingestion_tasks
 from llm.metered import drain
 from mail import tasks as mail_tasks
+from widget import tasks as widget_tasks
 
 
 @asynccontextmanager
@@ -35,6 +36,7 @@ async def open_worker() -> AsyncIterator[App]:
     billing_tasks.register(app, get_session_factory())
     ingestion_tasks.register(app, get_session_factory())
     eval_tasks.register(app, get_session_factory())
+    widget_tasks.register(app, get_session_factory())
     try:
         async with app.open_async():
             yield app

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -18,6 +19,14 @@ class AgentConfig:
 class Turn:
     role: Literal["user", "assistant"]
     text: str
+
+
+@dataclass(frozen=True)
+class Visit:
+    """What a reply to a website visitor adds: the daily limit, and text as it is written."""
+
+    on_text: Callable[[str], None]
+    summary: str = ""  # of the turns before those in `history`
 
 
 @dataclass(frozen=True)

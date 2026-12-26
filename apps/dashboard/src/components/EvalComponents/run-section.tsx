@@ -28,7 +28,8 @@ import {
 const STOPPED: Record<string, string> = {
   insufficient_credit: "Stopped: out of credit. Add credit, then resume.",
   cases_failed: "Some questions could not be run. Resume to try them again.",
-  cases_changed: "Its questions were edited or removed while it ran. Start a new run.",
+  cases_changed:
+    "Its questions were edited or removed while it ran. Start a new run.",
   documents_changed: "The documents changed while it ran. Start a new run.",
   interrupted: "Stopped by a restart. Resume to finish.",
   internal: "Stopped by a fault on our side. Resume to try again.",
@@ -198,7 +199,7 @@ function RunSummary({ run, creditNanos }: { run: Run; creditNanos?: number }) {
             : `Running: ${run.done} of ${run.total}`}
         {run.gate_passed !== null && (
           <Badge variant={run.gate_passed ? "default" : "destructive"}>
-            {run.gate_passed ? "Ready to publish" : "Not ready to publish"}
+            {run.gate_passed ? "Passed the gate" : "Below the gate"}
           </Badge>
         )}
       </p>

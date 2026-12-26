@@ -28,7 +28,7 @@ from database.db_engine import set_tenant
 from database.schema import Assistant, EvalCase, EvalResult, EvalRun
 from evals import repository
 from evals.estimate import run_estimate
-from evals.gate import Gate, failures
+from evals.gate import Gate, failures, shared_rates
 from evals.metrics import Judge, RagasJudge, recall_and_rank
 from evals.schemas import Agreement, Expected, ResultInfo, RunDetail, RunInfo, Suite
 from llm.factory import (
@@ -40,6 +40,7 @@ from llm.factory import (
 from llm.metered import MeteredChat
 from retrieval.service import RetrievalService, live_version_ids
 from workspaces.schemas import Tuning
+from workspaces.service import draft_version_id, frozen_versions
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +61,10 @@ async def queue_run(session: AsyncSession, tenant_id: UUID, run_id: UUID) -> Non
 
 class Stopped(Exception):
     """The run cannot go on; the reason is kept on it."""
+
+
+def _documents(run: EvalRun) -> list[UUID]:
+    return [UUID(v) for v in run.config["documents"]]
 
 
 def case_digest(case: EvalCase, quotes: Sequence[str]) -> str:
@@ -83,7 +88,45 @@ def test_set_hash(cases: Sequence[EvalCase], quotes: dict[UUID, list[str]]) -> b
     return hashlib.sha256(json.dumps(rows).encode()).digest()
 
 
-async def _approved(
+def current_gate() -> Gate:
+    settings = get_settings()
+    return Gate(settings.eval_min_cases, settings.eval_min_pass_rate, settings.eval_max_drop)
+
+
+async def compared_with_published(
+    session: AsyncSession, run: EvalRun, results: Sequence[EvalResult]
+) -> tuple[tuple[float, float] | None, UUID | None]:
+    """How this run and the published version did on the questions both were asked.
+
+    A question counts as the same only if it has not been edited.
+    """
+    assistant = await session.get(Assistant, run.assistant_id)
+    if assistant is None:
+        return None, None
+    # Turned off is not forgotten: the newest version published still sets the bar.
+    published = assistant.published_version_id
+    if published is None:
+        newest = await frozen_versions(session, run.assistant_id)
+        published = newest[0].id if newest else None
+    if published is None:
+        return None, None
+    earlier = await repository.passing_run(session, published, run.suite or "agent")
+    if earlier is None or earlier.id is None:
+        return None, None
+
+    def marks(source: EvalRun, rows: Sequence[EvalResult]) -> dict[tuple[str, str], bool]:
+        digests = source.config.get("digests", {})
+        return {
+            (str(r.case_id), digests[str(r.case_id)]): bool(r.passed)
+            for r in rows
+            if str(r.case_id) in digests
+        }
+
+    before = await repository.results_of(session, earlier.id)
+    return shared_rates(marks(earlier, before), marks(run, results)), earlier.id
+
+
+async def approved_cases(
     session: AsyncSession, assistant_id: UUID, suite: str
 ) -> tuple[list[EvalCase], dict[UUID, list[str]]]:
     cases = [
@@ -141,9 +184,12 @@ class RunService:
             await check_chat_key(session, config.model)
         if await repository.lock_assistant(session, assistant_id) is None:
             raise NotFoundError("assistant not found")
+        # Read again under the lock: publishing may have frozen the version meanwhile.
+        if await draft_version_id(session, assistant_id) != version_id:
+            raise ConflictError("the assistant was published just now, try again")
         if await repository.active_run(session, assistant_id, suite):
             raise ConflictError("a run is already going")
-        cases, quotes = await _approved(session, assistant_id, suite)
+        cases, quotes = await approved_cases(session, assistant_id, suite)
         if not cases:
             raise ConflictError("approve at least one test case first")
         estimate = await self.estimate(
@@ -197,6 +243,8 @@ class RunService:
             raise ConflictError("only a stopped run can be resumed")
         if run.error in CHANGED:
             raise ConflictError("what it was testing has changed, start a new run")
+        if await draft_version_id(session, assistant_id) != run.assistant_version_id:
+            raise ConflictError("this assistant was published since, start a new run")
         if await repository.active_run(session, assistant_id, run.suite or "agent"):
             raise ConflictError("a run is already going")
         await CreditService().require_credit(session, assistant_id)
@@ -261,7 +309,7 @@ class RunService:
             purpose="judge",
             max_output=JUDGE_OUTPUT,
             effort="low",
-            trace_text=True,
+            trace_text=get_settings().eval_trace_text,
         )
         judge = RagasJudge(chat)
         errors = 0
@@ -344,6 +392,7 @@ class RunService:
             tenant_id,
             run.assistant_id,
             case.question,
+            document_versions=_documents(run),
             top_k=tuning.retrieval_top_k,
             top_n=tuning.rerank_top_n,
         )
@@ -385,7 +434,13 @@ class RunService:
             tuning=Tuning.model_validate(run.config["tuning"]),
         )
         reply = await self.agent.answer(
-            tenant_id, run.assistant_id, case.question, [], config, trace_text=True
+            tenant_id,
+            run.assistant_id,
+            case.question,
+            [],
+            config,
+            document_versions=_documents(run),
+            trace_text=get_settings().eval_trace_text,
         )
         result.cost_nanos = reply.cost_nanos  # kept even if judging then fails
         result.latency_ms = int((time.monotonic() - started) * 1000)
@@ -443,26 +498,11 @@ class RunService:
             run.case_count = len(marks)
             run.pass_count = sum(passed for passed, _ in marks)
             run.critical_failures = sum(must and not passed for passed, must in marks)
-            if run.suite == "agent":
-                reasons = failures(
-                    Gate(**run.thresholds), marks, await self._baseline(session, run)
-                )
-                run.gate_passed = not reasons
-                run.config = {**run.config, "gate_reasons": reasons}
+            compared, run.baseline_run_id = await compared_with_published(session, run, results)
+            reasons = failures(Gate(**run.thresholds), marks, compared)
+            run.gate_passed = not reasons
+            run.config = {**run.config, "gate_reasons": reasons}
             await session.commit()
-
-    async def _baseline(self, session: AsyncSession, run: EvalRun) -> float | None:
-        """The published version's pass rate on the same test set, if it has one."""
-        assistant = await session.get(Assistant, run.assistant_id)
-        if assistant is None or assistant.published_version_id is None:
-            return None
-        earlier = await repository.passing_run(
-            session, assistant.published_version_id, run.test_set_hash
-        )
-        if earlier is None or not earlier.case_count:
-            return 1.0  # unknown: hold the new version to the highest bar
-        run.baseline_run_id = earlier.id
-        return (earlier.pass_count or 0) / earlier.case_count
 
     # --- reading ---
 

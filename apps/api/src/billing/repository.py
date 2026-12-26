@@ -14,6 +14,7 @@ async def run(session: AsyncSession, sql: str, **values: Any) -> Sequence[Row[An
     return result.all() if result.returns_rows else []
 
 
+DAILY_LIMIT = 2_000_000_000  # the column's default: 200 credits
 TODAY = "(now() AT TIME ZONE 'utc')::date"
 SPENT_TODAY = f"CASE WHEN widget_day >= {TODAY} THEN widget_day_nanos ELSE 0 END"
 
@@ -165,3 +166,26 @@ async def recent_calls(session: AsyncSession, limit: int) -> Sequence[Row[Any]]:
         """,
         limit=limit,
     )
+
+
+async def widget_limit(session: AsyncSession, assistant_id: UUID) -> tuple[int | None, int]:
+    rows = await run(
+        session,
+        f"SELECT widget_daily_limit_nanos, {SPENT_TODAY} AS spent FROM assistant_credits "
+        "WHERE assistant_id = :assistant_id",
+        assistant_id=assistant_id,
+    )
+    if not rows:  # no credit yet: what it will start with
+        return DAILY_LIMIT, 0
+    return rows[0].widget_daily_limit_nanos, rows[0].spent
+
+
+async def set_widget_limit(session: AsyncSession, assistant_id: UUID, nanos: int | None) -> bool:
+    rows = await run(
+        session,
+        "UPDATE assistant_credits SET widget_daily_limit_nanos = :nanos "
+        "WHERE assistant_id = :assistant_id RETURNING assistant_id",
+        nanos=nanos,
+        assistant_id=assistant_id,
+    )
+    return bool(rows)

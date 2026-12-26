@@ -327,3 +327,8 @@ class IngestionService:
         self, session: AsyncSession, assistant_id: UUID
     ) -> Sequence[Row[tuple[object, ...]]]:
         return await repository.versions_of(session, assistant_id)
+
+
+async def hold_documents(session: AsyncSession, assistant_id: UUID) -> None:
+    """Until the caller commits, no document changes and no old chunks are removed."""
+    await repository.lock_documents(session, assistant_id)

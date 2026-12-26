@@ -32,6 +32,7 @@ class MeteredReranker:
     model_id: str
     price: Price
     markup_percent: int = 100
+    from_widget: bool = False  # counts against the daily limit
     waits: Sequence[int] = QUICK
     spent_nanos: int = 0  # settled by this instance
 
@@ -47,6 +48,7 @@ class MeteredReranker:
             price=self.price,
             markup_percent=self.markup_percent,
             amount=hold_amount(self.price, bound, 0, self.markup_percent),
+            from_widget=self.from_widget,
         )
         try:
             response = await self._post(

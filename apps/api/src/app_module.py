@@ -10,9 +10,12 @@ from evaluations.router import router as evaluations_router
 from health.router import router as health_router
 from invitations.router import router as invitations_router
 from members.router import router as members_router
+from publishing.router import router as publishing_router
 from search.router import router as search_router
 from tenants.router import me_router
 from tenants.router import router as tenants_router
+from widget.admin_router import router as widget_admin_router
+from widget.router import router as widget_router
 from workspaces.router import router as workspaces_router
 
 
@@ -28,6 +31,9 @@ def register_modules(app: FastAPI) -> None:
         search_router,
         chat_router,
         evaluations_router,
+        publishing_router,
+        widget_router,
+        widget_admin_router,
         members_router,
         invitations_router,
     ):

@@ -2,13 +2,13 @@
 
 import asyncio
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from billing import ledger
@@ -45,6 +45,20 @@ async def drain() -> None:
         await asyncio.wait(set(_running), timeout=DRAIN_SECONDS)
 
 
+async def _streamed(
+    model: Any, messages: Sequence[BaseMessage], on_text: Callable[[str], None]
+) -> Any:
+    """The whole reply, as `ainvoke` gives it, after passing its text on piece by piece."""
+    reply: AIMessageChunk | None = None
+    async for chunk in model.astream(list(messages)):
+        reply = chunk if reply is None else reply + chunk
+        if chunk.text:
+            on_text(str(chunk.text))
+    if reply is None:
+        raise ValueError("the model sent nothing")
+    return reply
+
+
 @dataclass
 class MeteredChat:
     model: BaseChatModel
@@ -60,17 +74,24 @@ class MeteredChat:
     trace_text: bool = False  # for tests and eval runs only
     spent_nanos: int = 0  # settled by this instance
 
-    async def invoke(self, messages: Sequence[BaseMessage]) -> AIMessage:
+    async def invoke(
+        self,
+        messages: Sequence[BaseMessage],
+        on_text: Callable[[str], None] | None = None,
+    ) -> AIMessage:
         """Refused before the provider is reached if the assistant cannot afford it.
 
         A caller that goes away does not stop the call: it finishes and is charged.
+        With `on_text` the reply is streamed to it as it is written; it must not block.
         """
-        task = asyncio.create_task(self._metered(messages))
+        task = asyncio.create_task(self._metered(messages, on_text))
         _running.add(task)
         task.add_done_callback(_finished)
         return await asyncio.shield(task)
 
-    async def _metered(self, messages: Sequence[BaseMessage]) -> AIMessage:
+    async def _metered(
+        self, messages: Sequence[BaseMessage], on_text: Callable[[str], None] | None
+    ) -> AIMessage:
         bound = input_bound(messages, [convert_to_openai_tool(tool) for tool in self.tools])
         # Before the hold: a tool the provider rejects here must not cost anything.
         model = self.model.bind_tools(self.tools) if self.tools else self.model
@@ -97,7 +118,10 @@ class MeteredChat:
             },
         )
         try:
-            reply = await model.ainvoke(list(messages))
+            if on_text is None:
+                reply = await model.ainvoke(list(messages))
+            else:
+                reply = await _streamed(model, messages, on_text)
         except Exception as error:
             trace.failed(error)
             # Otherwise the hold stays, and the stale-hold job charges it.

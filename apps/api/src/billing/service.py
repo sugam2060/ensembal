@@ -61,6 +61,19 @@ class CreditService:
             return 0
         return (wallet.balance_nanos or 0) - (wallet.held_nanos or 0)
 
+    async def widget_limit(
+        self, session: AsyncSession, assistant_id: UUID
+    ) -> tuple[int | None, int]:
+        """(most website visitors may spend a day, spent today), in nano-USD."""
+        return await repository.widget_limit(session, assistant_id)
+
+    async def set_widget_limit(
+        self, session: AsyncSession, assistant_id: UUID, nanos: int | None
+    ) -> None:
+        """The caller commits."""
+        if not await repository.set_widget_limit(session, assistant_id, nanos):
+            raise ConflictError("give this assistant credit first")
+
     async def allocate(
         self,
         session: AsyncSession,

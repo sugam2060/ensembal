@@ -60,23 +60,42 @@ class RetrievalService:
         self.rank_waits = rank_waits  # how long to sit out the reranker's rate limit
 
     async def search(
-        self, tenant_id: UUID, assistant_id: UUID, question: str, *, top_k: int, top_n: int
+        self,
+        tenant_id: UUID,
+        assistant_id: UUID,
+        question: str,
+        *,
+        top_k: int,
+        top_n: int,
+        version_id: UUID | None = None,
+        document_versions: Sequence[UUID] | None = None,
+        from_widget: bool = False,
     ) -> SearchResult:
         """Find the passages of this assistant's documents that best answer the question.
 
         Each side finds top_k; fused, the best top_k are reranked down to top_n.
+        A published version's id searches what it froze, an eval run its `document_versions`;
+        without either, the newest documents.
         """
         async with self.sessions() as session:
             set_tenant(session, tenant_id)
-            versions = repository.live_versions(assistant_id)
+            versions = (
+                repository.published_versions(assistant_id, version_id)
+                if version_id
+                else repository.listed_versions(assistant_id, document_versions)
+                if document_versions is not None
+                else repository.live_versions(assistant_id)
+            )
             searchable = await repository.any_version(session, versions)
         if not searchable:
             return SearchResult([], 0)  # nothing to search, so nothing to pay for
 
         require_search_keys()
         payer = ledger.Payer(tenant_id, assistant_id)
-        embedder = await metered_embedder(self.sessions, payer)
-        reranker = await metered_reranker(self.sessions, payer, waits=self.rank_waits)
+        embedder = await metered_embedder(self.sessions, payer, from_widget=from_widget)
+        reranker = await metered_reranker(
+            self.sessions, payer, waits=self.rank_waits, from_widget=from_widget
+        )
         scope = {
             "sessions": self.sessions,
             "tenant_id": tenant_id,
@@ -138,3 +157,8 @@ def _trace(payer: ledger.Payer, passages: list[Passage]) -> None:
                 "chunks": [{"id": str(p.chunk_id), "score": p.score} for p in passages],
             },
         ).end()
+
+
+async def documents_of(session: AsyncSession, chunk_ids: Sequence[UUID]) -> dict[UUID, UUID]:
+    """The document each of these chunks belongs to; a chunk since removed is left out."""
+    return await repository.documents_of(session, chunk_ids)

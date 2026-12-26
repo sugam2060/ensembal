@@ -8,7 +8,14 @@ from sqlalchemy import delete, func
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from database.schema import Assistant, EvalCase, EvalCaseSource, EvalResult, EvalRun
+from database.schema import (
+    Assistant,
+    AssistantVersion,
+    EvalCase,
+    EvalCaseSource,
+    EvalResult,
+    EvalRun,
+)
 
 
 async def lock_assistant(session: AsyncSession, assistant_id: UUID) -> Assistant | None:
@@ -84,16 +91,29 @@ async def active_run(session: AsyncSession, assistant_id: UUID, suite: str) -> b
     return (await session.exec(query.limit(1))).first() is not None
 
 
-async def passing_run(
-    session: AsyncSession, version_id: UUID, test_set_hash: bytes
-) -> EvalRun | None:
+async def passing_run(session: AsyncSession, version_id: UUID, suite: str) -> EvalRun | None:
+    """The pass the version was published on: not one that finished after it was frozen."""
+    query = (
+        select(EvalRun)
+        .join(AssistantVersion, col(AssistantVersion.id) == col(EvalRun.assistant_version_id))
+        .where(
+            col(EvalRun.assistant_version_id) == version_id,
+            col(EvalRun.suite) == suite,
+            col(EvalRun.gate_passed).is_(True),
+            col(EvalRun.finished_at) <= col(AssistantVersion.frozen_at),
+        )
+        .order_by(col(EvalRun.created_at).desc())
+    )
+    return (await session.exec(query.limit(1))).first()
+
+
+async def latest_completed(session: AsyncSession, version_id: UUID, suite: str) -> EvalRun | None:
     query = (
         select(EvalRun)
         .where(
             col(EvalRun.assistant_version_id) == version_id,
-            col(EvalRun.suite) == "agent",
-            col(EvalRun.test_set_hash) == test_set_hash,
-            col(EvalRun.gate_passed).is_(True),
+            col(EvalRun.suite) == suite,
+            col(EvalRun.status) == "completed",
         )
         .order_by(col(EvalRun.created_at).desc())
     )

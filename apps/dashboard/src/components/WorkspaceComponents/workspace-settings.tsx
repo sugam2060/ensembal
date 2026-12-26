@@ -1,6 +1,6 @@
 import { FormSection } from "@/components/WorkspaceComponents/form-section";
 import { describePrice, type Model } from "@/types/model/model";
-import type { WorkspaceDetail } from "@/types/workspace/workspace";
+import { CORNERS, MODES, type WorkspaceDetail } from "@/types/workspace/workspace";
 
 function Setting({ label, value }: { label: string; value: string | number }) {
   return (
@@ -36,6 +36,10 @@ export function WorkspaceSettings({ workspace, models }: Props) {
       <FormSection title="Widget" description="How it looks on your website.">
         <dl className="grid gap-3 sm:grid-cols-2">
           <Setting label="Greeting" value={greeting} />
+          <Setting label="Heading" value={theme.title || workspace.name} />
+          <Setting label="Light or dark" value={MODES[theme.mode]} />
+          <Setting label="Corners" value={CORNERS[theme.corners]} />
+          <Setting label="Suggested questions" value={theme.suggestions.join(", ") || "None"} />
           <Setting label="Position" value={position === "right" ? "Bottom right" : "Bottom left"} />
           <div>
             <dt className="text-xs text-muted-foreground">Primary color</dt>
@@ -57,7 +61,10 @@ export function WorkspaceSettings({ workspace, models }: Props) {
             <Setting label="Passages kept after reranking" value={draft.tuning.rerank_top_n} />
             <Setting label="Longest answer, in words" value={draft.tuning.max_answer_words} />
             <Setting label="Passage size, in tokens" value={draft.tuning.chunk_tokens} />
-            <Setting label="Describe figures" value={draft.tuning.describe_figures ? "Yes" : "No"} />
+            <Setting
+              label="Describe figures"
+              value={draft.tuning.describe_figures ? "Yes" : "No"}
+            />
           </dl>
         </FormSection>
       )}

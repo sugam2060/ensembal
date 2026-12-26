@@ -5,15 +5,24 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from core.schemas import Input
 
+Position = Literal["left", "right"]
+
+
 # Postgres cannot store NUL in text, so refuse it here with a 422.
 NO_NUL = r"^[^\x00]*$"
-Position = Literal["left", "right"]
+
+
+Suggestion = Annotated[str, StringConstraints(min_length=1, max_length=120, pattern=NO_NUL)]
 
 
 class Theme(Input):
     """Validated values only. Raw CSS could load remote content inside the widget."""
 
     primary_color: str = Field(default="#5e6ad2", pattern=r"^#[0-9a-fA-F]{6}$")
+    mode: Literal["auto", "light", "dark"] = "auto"
+    corners: Literal["round", "soft", "square"] = "round"
+    title: str = Field(default="", max_length=60, pattern=NO_NUL)  # empty is the assistant's name
+    suggestions: list[Suggestion] = Field(default_factory=list, max_length=3)
 
 
 class AnswerTuning(Input):

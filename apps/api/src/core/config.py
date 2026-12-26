@@ -18,8 +18,18 @@ class Settings(BaseSettings):
     credit_nanos: int = Field(default=10_000_000, ge=1)
     # The publish gate (handoff 3.9)
     eval_min_cases: int = 20
-    eval_min_pass_rate: float = 0.85
+    eval_min_pass_rate: float = 0.90
+    # Send document text from eval runs to tracing. It stays there after a document is deleted.
+    eval_trace_text: bool = False
     eval_max_drop: float = 0.05
+    # The website widget. Its script tag points at public_url.
+    # `npm run build` in apps/widget. In the image it is copied to /app/widget.
+    widget_dist_dir: Path = Path(__file__).parents[3] / "widget" / "dist"
+    public_url: str = "http://localhost:8000"
+    widget_messages_per_minute: int = Field(default=10, ge=1)  # per visitor session
+    widget_turns_per_conversation: int = Field(default=30, ge=1)
+    widget_max_replies: int = Field(default=50, ge=1)  # being written at once, per process
+    widget_max_replies_per_assistant: int = Field(default=10, ge=1)  # so one cannot take all
 
     credit_markup_percent: int = Field(default=100, ge=100)
     # Uploaded files and what parsing made of them. The API and worker must share it.

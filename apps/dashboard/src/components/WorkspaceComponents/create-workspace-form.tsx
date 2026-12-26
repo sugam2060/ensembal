@@ -19,7 +19,13 @@ const DEFAULTS: CreateWorkspaceValues = {
   model: "claude-sonnet-5-6", // the API's default (ANSWER_MODEL)
   greeting: "Hi, how can I help?",
   position: "right",
-  theme: { primary_color: "#5e6ad2" },
+  theme: {
+    primary_color: "#5e6ad2",
+    mode: "auto",
+    corners: "round",
+    title: "",
+    suggestions: ["", "", ""],
+  },
   tuning: {
     retrieval_top_k: 20,
     rerank_top_n: 5,

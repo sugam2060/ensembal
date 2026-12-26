@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from assistant import memory
 from assistant.schemas import AgentConfig, Turn
 from auth.dependencies import EditorAccess
 from chat.dependencies import AgentServiceDep
@@ -23,7 +24,7 @@ async def test_chat(
         access.tenant_id,
         access.assistant_id,
         data.question,
-        [Turn(t.role, t.text) for t in data.history],
+        memory.recent([Turn(t.role, t.text) for t in data.history]),
         AgentConfig(draft.model, draft.instructions, draft.tuning),
     )
     return ChatResponse(

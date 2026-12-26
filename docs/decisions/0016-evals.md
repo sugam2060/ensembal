@@ -39,7 +39,8 @@ faithfulness of at least 0.8.
 - A run gives no verdict if one of its questions or any document changes while it runs
   or before it is resumed.
 - Deleting a document removes quotes, but questions, expected answers and past results
-  made from it remain, as does the text of eval runs in Langfuse when tracing is on.
+  made from it remain, as does the text of eval runs in Langfuse if `EVAL_TRACE_TEXT` is on
+  (it is off unless the operator sets it).
 - Publishing is not built. When it is, it must also check that the draft has not changed
   since the run it relies on: the draft can be edited after a run.
 - The judge is not yet checked against 50 hand labels.

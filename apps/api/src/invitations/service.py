@@ -15,6 +15,7 @@ from core.errors import (
     NotFoundError,
     TooManyRequestsError,
 )
+from core.rate_limits import count_hit
 from database.db_engine import set_tenant
 from database.schema import AssistantMember, Invitation, InvitationAssistant, Membership
 from invitations import repository
@@ -135,7 +136,7 @@ class InvitationService:
             (f"invite-by:{user_id}", settings.invitations_per_user_per_hour),
             (f"invite-to:{recipient}", settings.invitations_per_recipient_per_hour),
         ):
-            if await repository.count_hit(session, bucket) > limit:
+            if await count_hit(session, bucket) > limit:
                 raise TooManyRequestsError("too many invitations; try again later")
 
     async def list_pending(self, access: Access) -> list[InvitationSummary]:

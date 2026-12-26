@@ -105,14 +105,22 @@ def cite(text: str, passages: Sequence[Passage]) -> tuple[str, list[Citation]]:
     return cleaned.strip(), [Citation(n, used[n]) for n in sorted(used)]
 
 
-def build(*, search: Search, rewrite: Call, answer: Call, instructions: str, words: int) -> Any:
+def build(
+    *,
+    search: Search,
+    rewrite: Call,
+    answer: Call,
+    instructions: str,
+    words: int,
+    summary: str = "",
+) -> Any:
     async def rewrite_node(state: State) -> State:
-        if not state.get("history"):
+        if not state.get("history") and not summary:
             return {"query": state["question"]}
         reply = await rewrite(
             [
                 SystemMessage(prompts.REWRITE),
-                HumanMessage(prompts.conversation(state["history"], state["question"])),
+                HumanMessage(prompts.conversation(state["history"], state["question"], summary)),
             ]
         )
         # Cut: it is embedded and billed once for every passage reranked.
@@ -125,7 +133,9 @@ def build(*, search: Search, rewrite: Call, answer: Call, instructions: str, wor
             return {"searches": 1, "passages": [], "refusal": NO_DOCUMENTS}
         messages: list[BaseMessage] = [
             SystemMessage(prompts.system(instructions, words)),
-            HumanMessage(prompts.question(found, state["query"])),
+            HumanMessage(
+                prompts.question(found, state["query"], state.get("history", []), summary)
+            ),
         ]
         return {"searches": 1, "passages": known, "messages": messages, "calls": 0}
 

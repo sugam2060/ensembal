@@ -219,3 +219,13 @@ async def chunks_of(
     total = (await session.exec(select(func.count()).select_from(Chunk).where(matching))).one()
     query = select(Chunk).where(matching).order_by(col(Chunk.ordinal)).offset(offset).limit(limit)
     return total, (await session.exec(query)).all()
+
+
+async def lock_documents(session: AsyncSession, assistant_id: UUID) -> None:
+    query = (
+        select(Document.id)
+        .where(col(Document.assistant_id) == assistant_id)
+        .order_by(col(Document.id))  # one order, so two holders cannot block each other
+        .with_for_update(key_share=True)  # rows that only refer to a document may still be added
+    )
+    await session.exec(query)
