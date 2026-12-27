@@ -5,8 +5,9 @@ from fastapi import Depends
 from database.db_engine import get_session_factory
 from evals.cases import CaseService
 from evals.generator import GeneratorService
+from evals.reruns import RerunService
 from evals.runner import RunService
-from evals.tasks import run_service
+from evals.tasks import rerun_service, run_service
 from retrieval.service import RetrievalService
 
 
@@ -23,6 +24,11 @@ def runs() -> RunService:
     return run_service(get_session_factory())
 
 
+def reruns() -> RerunService:
+    return rerun_service(get_session_factory())
+
+
 CaseServiceDep = Annotated[CaseService, Depends(case_service)]
 GeneratorServiceDep = Annotated[GeneratorService, Depends(generator_service)]
 RunServiceDep = Annotated[RunService, Depends(runs)]
+RerunServiceDep = Annotated[RerunService, Depends(reruns)]

@@ -154,3 +154,33 @@ class EvalResult(SQLModel, table=True):
     scores: dict[str, Any] = Field(default_factory=dict, sa_type=JSONB)
     retrieved: list[dict[str, Any]] = Field(default_factory=list, sa_type=JSONB)
     human_agrees: bool | None = None  # a person checking the judge
+
+
+class EvalRerun(SQLModel, table=True):
+    """The latest attempt to run one case of a run again.
+
+    It counts only if it filled a case that never ran, with the run's own settings.
+    Otherwise it is a trial: kept here, away from the results the gate reads.
+    """
+
+    __tablename__ = "eval_reruns"
+    __table_args__ = (
+        parent_fk("run_id", "eval_runs"),
+        parent_fk("case_id", "eval_cases"),
+        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status"),
+        CheckConstraint("cost_nanos >= 0", name="cost"),
+        Index(None, "tenant_id", "run_id"),
+    )
+
+    tenant_id: UUID
+    run_id: UUID = Field(primary_key=True)
+    case_id: UUID = Field(primary_key=True)
+    counts: bool
+    status: str | None = db_default("'queued'", Text)
+    error: str | None = text_field(default=None)
+    # the settings it was asked for: model, instructions, tuning, document versions
+    config: dict[str, Any] = Field(sa_type=JSONB)
+    result: dict[str, Any] | None = Field(default=None, sa_type=JSONB)  # a trial's verdict
+    cost_nanos: int | None = db_default("0", BigInteger)
+    created_at: datetime | None = now_on_insert()
+    finished_at: datetime | None = timestamp()

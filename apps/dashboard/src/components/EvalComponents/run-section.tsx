@@ -54,7 +54,7 @@ export function RunSection({
     queryFn: () => getJson(`${base}/runs?suite=${suite}`, runListSchema),
     refetchInterval: (query) =>
       query.state.data?.some(
-        (r) => r.status === "queued" || r.status === "running",
+        (r) => r.status === "queued" || r.status === "running" || r.rerunning,
       )
         ? 3000
         : false,
@@ -154,7 +154,7 @@ export function RunSection({
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={resume.isPending}
+                        disabled={resume.isPending || run.rerunning}
                         onClick={() => resume.mutate(run.id)}
                       >
                         Resume

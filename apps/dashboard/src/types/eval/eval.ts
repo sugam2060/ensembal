@@ -84,10 +84,26 @@ const runShape = {
   cost_nanos: z.number(),
   estimate_nanos: z.number(),
   created_at: z.string(),
+  rerunning: z.boolean(),
 };
 
 export const runSchema = z.object(runShape);
 export const runListSchema = z.array(runSchema);
+
+// counts: it fills the run. trial: shown beside the run, never counted.
+const rerunnableSchema = z.enum(["counts", "trial"]).nullable();
+
+export const rerunSchema = z.object({
+  counts: z.boolean(),
+  status: z.enum(["queued", "running", "done", "failed"]),
+  error: z.string().nullable(),
+  outcome: z.enum(["answer", "cannot_answer", "error"]).nullable(),
+  passed: z.boolean().nullable(),
+  answer: z.string().nullable(),
+  judge_reason: z.string().nullable(),
+  cost_nanos: z.number(),
+  created_at: z.string(),
+});
 
 const resultSchema = z.object({
   case_id: z.uuid(),
@@ -106,11 +122,21 @@ const resultSchema = z.object({
   latency_ms: z.number().nullable(),
   cost_nanos: z.number().nullable(),
   human_agrees: z.boolean().nullable(),
+  rerunnable: rerunnableSchema,
+  rerun: rerunSchema.nullable(),
+});
+
+const notRunSchema = z.object({
+  case_id: z.uuid(),
+  question: z.string().nullable(),
+  rerunnable: rerunnableSchema,
+  rerun: rerunSchema.nullable(),
 });
 
 export const runDetailSchema = z.object({
   ...runShape,
   results: z.array(resultSchema),
+  not_run: z.array(notRunSchema),
 });
 export const agreementSchema = z.object({
   labelled: z.number(),
@@ -122,3 +148,4 @@ export type CaseDraft = z.infer<typeof caseDraftSchema>;
 export type EvalCase = z.infer<typeof caseSchema>;
 export type Run = z.infer<typeof runSchema>;
 export type Result = z.infer<typeof resultSchema>;
+export type NotRun = z.infer<typeof notRunSchema>;

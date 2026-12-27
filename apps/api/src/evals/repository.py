@@ -13,6 +13,7 @@ from database.schema import (
     AssistantVersion,
     EvalCase,
     EvalCaseSource,
+    EvalRerun,
     EvalResult,
     EvalRun,
 )
@@ -155,3 +156,24 @@ async def agreement(session: AsyncSession, assistant_id: UUID, suite: str) -> tu
     )
     labelled, agreed = (await session.exec(query)).one()
     return labelled, agreed
+
+
+async def reruns_of(session: AsyncSession, run_id: UUID) -> dict[UUID, EvalRerun]:
+    query = select(EvalRerun).where(col(EvalRerun.run_id) == run_id)
+    return {r.case_id: r for r in (await session.exec(query)).all()}
+
+
+def _pending() -> Any:
+    return select(EvalRerun.run_id).where(col(EvalRerun.status).in_(("queued", "running")))
+
+
+async def rerunning(session: AsyncSession, run_ids: Sequence[UUID]) -> set[UUID]:
+    """Which of these runs have a case being run again."""
+    query = _pending().where(col(EvalRerun.run_id).in_(run_ids))
+    return set((await session.exec(query)).all())
+
+
+async def active_rerun(session: AsyncSession, assistant_id: UUID, suite: str) -> bool:
+    query = _pending().join(EvalRun, col(EvalRun.id) == col(EvalRerun.run_id))
+    query = query.where(col(EvalRun.assistant_id) == assistant_id, col(EvalRun.suite) == suite)
+    return (await session.exec(query.limit(1))).first() is not None

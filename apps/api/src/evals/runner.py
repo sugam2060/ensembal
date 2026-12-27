@@ -247,6 +247,8 @@ class RunService:
             raise ConflictError("this assistant was published since, start a new run")
         if await repository.active_run(session, assistant_id, run.suite or "agent"):
             raise ConflictError("a run is already going")
+        if await repository.rerunning(session, [run_id]):
+            raise ConflictError("a case of this run is being run again")
         await CreditService().require_credit(session, assistant_id)
         run.status, run.error, run.finished_at = "queued", None, None
         await queue_run(session, tenant_id, run_id)
@@ -273,7 +275,7 @@ class RunService:
         try:
             await self._check_documents(tenant_id, run)
             await self._run_cases(tenant_id, run, done)
-            await self._finish(tenant_id, run_id)
+            await self.finish(tenant_id, run_id)
         except Stopped as stopped:
             await self.stop(tenant_id, run_id, str(stopped))
         except InsufficientCreditError:
@@ -301,17 +303,7 @@ class RunService:
 
     async def _run_cases(self, tenant_id: UUID, run: EvalRun, done: set[UUID]) -> None:
         assert run.id is not None
-        await require_chat_key(self.sessions, run.judge_model)
-        chat = await metered_chat(
-            self.sessions,
-            ledger.Payer(tenant_id, run.assistant_id),
-            run.judge_model,
-            purpose="judge",
-            max_output=JUDGE_OUTPUT,
-            effort="low",
-            trace_text=get_settings().eval_trace_text,
-        )
-        judge = RagasJudge(chat)
+        judge, chat = await self.judge_for(tenant_id, run)
         errors = 0
         for case_id in (UUID(c) for c in run.config["cases"]):
             if case_id in done:
@@ -326,19 +318,36 @@ class RunService:
                 str(case_id)
             ):
                 raise Stopped("cases_changed")
-            result = await self._evaluate(tenant_id, run, case, quotes, judge, chat)
-            async with self.sessions() as session:
-                set_tenant(session, tenant_id)
-                earlier = await session.get(EvalResult, (run.id, case_id))
-                if earlier is not None:  # an error being replaced was still paid for
-                    result.cost_nanos = (result.cost_nanos or 0) + (earlier.cost_nanos or 0)
-                await session.merge(result)
-                await session.commit()
+            result = await self.evaluate(tenant_id, run, case, quotes, judge, chat)
+            await self.keep(tenant_id, result)
             errors = errors + 1 if result.outcome == "error" else 0
             if errors >= MAX_ERRORS_IN_A_ROW:
                 raise Stopped("cases_failed")
 
-    async def _evaluate(
+    async def judge_for(self, tenant_id: UUID, run: EvalRun) -> tuple[Judge, MeteredChat]:
+        await require_chat_key(self.sessions, run.judge_model)
+        chat = await metered_chat(
+            self.sessions,
+            ledger.Payer(tenant_id, run.assistant_id),
+            run.judge_model,
+            purpose="judge",
+            max_output=JUDGE_OUTPUT,
+            effort="low",
+            trace_text=get_settings().eval_trace_text,
+        )
+        return RagasJudge(chat), chat
+
+    async def keep(self, tenant_id: UUID, result: EvalResult) -> None:
+        """A result that counts towards its run."""
+        async with self.sessions() as session:
+            set_tenant(session, tenant_id)
+            earlier = await session.get(EvalResult, (result.run_id, result.case_id))
+            if earlier is not None:  # an error being replaced was still paid for
+                result.cost_nanos = (result.cost_nanos or 0) + (earlier.cost_nanos or 0)
+            await session.merge(result)
+            await session.commit()
+
+    async def evaluate(
         self,
         tenant_id: UUID,
         run: EvalRun,
@@ -473,7 +482,7 @@ class RunService:
         result.outcome = "cannot_answer" if refused else "answer"
         result.passed = passed
 
-    async def _finish(self, tenant_id: UUID, run_id: UUID) -> None:
+    async def finish(self, tenant_id: UUID, run_id: UUID) -> None:
         async with self.sessions() as session:
             set_tenant(session, tenant_id)
             run = await session.get(EvalRun, run_id)
@@ -494,7 +503,7 @@ class RunService:
                 await session.commit()
                 return
             marks = [(r.passed, bool(r.case_snapshot["critical"])) for r in results]
-            run.status = "completed"
+            run.status, run.error = "completed", None
             run.case_count = len(marks)
             run.pass_count = sum(passed for passed, _ in marks)
             run.critical_failures = sum(must and not passed for passed, must in marks)
@@ -506,7 +515,7 @@ class RunService:
 
     # --- reading ---
 
-    def _info(self, run: EvalRun, totals: tuple[int, int, int]) -> RunInfo:
+    def _info(self, run: EvalRun, totals: tuple[int, int, int], rerunning: bool = False) -> RunInfo:
         assert run.id is not None and run.created_at is not None
         done, passed, cost = totals
         return RunInfo(
@@ -525,12 +534,15 @@ class RunService:
             cost_nanos=cost,
             estimate_nanos=run.config.get("estimate_nanos", 0),
             created_at=run.created_at,
+            rerunning=rerunning,
         )
 
     async def runs(self, session: AsyncSession, assistant_id: UUID, suite: Suite) -> list[RunInfo]:
         runs = await repository.runs_of(session, assistant_id, suite)
-        totals = await repository.totals(session, [r.id for r in runs if r.id])
-        return [self._info(r, totals.get(r.id, (0, 0, 0))) for r in runs]
+        ids = [r.id for r in runs if r.id]
+        totals = await repository.totals(session, ids)
+        busy = await repository.rerunning(session, ids)
+        return [self._info(r, totals.get(r.id, (0, 0, 0)), r.id in busy) for r in runs]
 
     async def run(self, session: AsyncSession, assistant_id: UUID, run_id: UUID) -> RunDetail:
         run = await repository.run_of(session, assistant_id, run_id)

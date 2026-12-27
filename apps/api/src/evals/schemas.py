@@ -67,6 +67,34 @@ class Suggestion(BaseModel):
     cost_nanos: int
 
 
+# counts: it fills the run. trial: shown beside the run, never counted.
+Rerunnable = Literal["counts", "trial"]
+
+
+class RerunInfo(BaseModel):
+    """The latest attempt to run a case again. The verdict is empty until it is done."""
+
+    counts: bool
+    status: str
+    error: str | None
+    outcome: str | None = None
+    passed: bool | None = None
+    answer: str | None = None
+    judge_reason: str | None = None
+    scores: dict[str, Any] = Field(default_factory=dict)
+    cost_nanos: int
+    created_at: datetime
+
+
+class NotRun(BaseModel):
+    """A case the run was to ask and never did."""
+
+    case_id: UUID
+    question: str | None  # None once the case is removed
+    rerunnable: Rerunnable | None = None
+    rerun: RerunInfo | None = None
+
+
 class ResultInfo(BaseModel):
     case_id: UUID
     question: str
@@ -82,6 +110,8 @@ class ResultInfo(BaseModel):
     latency_ms: int | None
     cost_nanos: int | None
     human_agrees: bool | None
+    rerunnable: Rerunnable | None = None
+    rerun: RerunInfo | None = None
 
 
 class RunInfo(BaseModel):
@@ -100,10 +130,12 @@ class RunInfo(BaseModel):
     cost_nanos: int
     estimate_nanos: int
     created_at: datetime
+    rerunning: bool = False  # a single case of it is being run again
 
 
 class RunDetail(RunInfo):
     results: list[ResultInfo]
+    not_run: list[NotRun] = Field(default_factory=list)
 
 
 class Agreement(BaseModel):

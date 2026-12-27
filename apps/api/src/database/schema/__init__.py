@@ -11,7 +11,13 @@ from database.schema.billing import (
 )
 from database.schema.catalogue import AiModel
 from database.schema.documents import Chunk, Document, DocumentVersion
-from database.schema.evals import EvalCase, EvalCaseSource, EvalResult, EvalRun
+from database.schema.evals import (
+    EvalCase,
+    EvalCaseSource,
+    EvalRerun,
+    EvalResult,
+    EvalRun,
+)
 from database.schema.mail import EmailMessage
 from database.schema.tenants import (
     AssistantMember,
@@ -49,6 +55,7 @@ __all__ = [
     "EmailMessage",
     "EvalCase",
     "EvalCaseSource",
+    "EvalRerun",
     "EvalResult",
     "EvalRun",
     "Invitation",

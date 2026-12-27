@@ -15,7 +15,7 @@ tenants ─┬─ memberships                      (user ids come from Better Au
          └─ credit_accounts, assistant_credits, credit_transfers, credit_purchases, credit_reservations
 ```
 
-Two tables are not in the handoff list: `eval_case_sources` (expected sources for recall) and `rate_limits` (there is no Redis).
+Two tables are not in the handoff list: `eval_case_sources` (expected sources for recall) and `rate_limits` (there is no Redis). `eval_reruns` was added later for running one case again (decision 0021).
 
 ## Decisions to defend
 

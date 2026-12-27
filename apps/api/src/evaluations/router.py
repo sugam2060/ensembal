@@ -17,12 +17,18 @@ from evals.schemas import (
     Agreement,
     CaseInfo,
     Generated,
+    RerunInfo,
     RunDetail,
     RunInfo,
     Suggestion,
     Suite,
 )
-from evaluations.dependencies import CaseServiceDep, GeneratorServiceDep, RunServiceDep
+from evaluations.dependencies import (
+    CaseServiceDep,
+    GeneratorServiceDep,
+    RerunServiceDep,
+    RunServiceDep,
+)
 from evaluations.schemas import (
     Approved,
     ApproveRequest,
@@ -161,13 +167,23 @@ async def start_run(data: RunRequest, access: EditorAccess, service: RunServiceD
 
 
 @router.get("/runs/{run_id}")
-async def get_run(run_id: UUID, access: ViewerAccess, service: RunServiceDep) -> RunDetail:
-    return await service.run(access.session, access.assistant_id, run_id)
+async def get_run(run_id: UUID, access: ViewerAccess, service: RerunServiceDep) -> RunDetail:
+    return await service.detail(access.session, access.assistant_id, run_id)
 
 
 @router.post("/runs/{run_id}/resume")
 async def resume_run(run_id: UUID, access: EditorAccess, service: RunServiceDep) -> RunInfo:
     return await service.resume(access.session, access.tenant_id, access.assistant_id, run_id)
+
+
+@router.post("/runs/{run_id}/cases/{case_id}/rerun", status_code=status.HTTP_201_CREATED)
+async def rerun_case(
+    run_id: UUID, case_id: UUID, access: EditorAccess, service: RerunServiceDep
+) -> RerunInfo:
+    """One failed or unrun case. The service decides whether it counts, not the caller."""
+    return await service.request(
+        access.session, access.tenant_id, access.assistant_id, run_id, case_id
+    )
 
 
 @router.put("/runs/{run_id}/results/{case_id}", status_code=status.HTTP_204_NO_CONTENT)

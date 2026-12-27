@@ -9,6 +9,7 @@ import {
   approvedSchema,
   caseDraftSchema,
   generatedSchema,
+  rerunSchema,
   runSchema,
   savedCaseSchema,
   suggestionSchema,
@@ -99,6 +100,11 @@ export async function startRun(
 
 export async function resumeRun(target: Target, runId: string) {
   return callApi("POST", `${base(target)}/runs/${id(runId)}/resume`, runSchema);
+}
+
+export async function rerunCase(target: Target, runId: string, caseId: string) {
+  const path = `${base(target)}/runs/${id(runId)}/cases/${id(caseId)}/rerun`;
+  return callApi("POST", path, rerunSchema);
 }
 
 export async function labelResult(

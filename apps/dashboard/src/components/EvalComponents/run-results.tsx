@@ -1,8 +1,13 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { labelResult } from "@/app/actions/eval";
+import { Rerun } from "@/components/EvalComponents/rerun";
 import { credits, type PanelProps } from "@/components/EvalComponents/types";
 import { ListSkeleton, LoadError } from "@/components/shared/query-state";
 import { Badge } from "@/components/ui/badge";
@@ -44,8 +49,9 @@ export function RunResults({
       assistantId,
       "run",
       run.id,
-      `${run.status}-${run.done}`,
+      `${run.status}-${run.done}-${run.rerunning}`,
     ),
+    placeholderData: keepPreviousData, // keeps the list up while it is read again
     queryFn: () =>
       getJson(
         `/v1/tenants/${tenantId}/assistants/${assistantId}/evals/runs/${run.id}`,
@@ -68,7 +74,9 @@ export function RunResults({
   if (detail.isPending) return <ListSkeleton />;
   if (detail.isError)
     return <LoadError onRetry={() => void detail.refetch()} />;
-  if (detail.data.results.length === 0) {
+  const { results, not_run: notRun } = detail.data;
+  const rerun = { suite, target, canEdit, runId: run.id, creditNanos };
+  if (results.length === 0 && notRun.length === 0) {
     return (
       <p className="px-6 pb-4 text-sm text-muted-foreground">No results yet.</p>
     );
@@ -76,7 +84,7 @@ export function RunResults({
 
   return (
     <ul className="space-y-3 bg-muted/30 px-6 py-4">
-      {detail.data.results.map((result) => (
+      {results.map((result) => (
         <li
           key={result.case_id}
           className="space-y-2 rounded-lg border bg-background p-4"
@@ -146,6 +154,31 @@ export function RunResults({
               ))}
             </div>
           )}
+          <Rerun
+            {...rerun}
+            caseId={result.case_id}
+            kind={result.rerunnable}
+            latest={result.rerun}
+          />
+        </li>
+      ))}
+      {notRun.map((missing) => (
+        <li
+          key={missing.case_id}
+          className="space-y-2 rounded-lg border bg-background p-4"
+        >
+          <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            <Badge variant="outline">Not run</Badge>
+            <span className="min-w-0 wrap-anywhere">
+              {missing.question ?? "This question was removed."}
+            </span>
+          </p>
+          <Rerun
+            {...rerun}
+            caseId={missing.case_id}
+            kind={missing.rerunnable}
+            latest={missing.rerun}
+          />
         </li>
       ))}
     </ul>
