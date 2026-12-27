@@ -126,7 +126,7 @@ export function CaseDialog({
               checked={draft.critical}
               onChange={(event) => set({ critical: event.target.checked })}
             />
-            Must pass: one failure blocks publishing
+            Must pass: a failure is warned about when publishing
           </label>
 
           {suggestion && (

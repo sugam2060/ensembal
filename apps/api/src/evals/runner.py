@@ -111,7 +111,7 @@ async def compared_with_published(
         published = newest[0].id if newest else None
     if published is None:
         return None, None
-    earlier = await repository.passing_run(session, published, run.suite or "agent")
+    earlier = await repository.published_run(session, published, run.suite or "agent")
     if earlier is None or earlier.id is None:
         return None, None
 

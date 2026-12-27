@@ -1,5 +1,5 @@
 # ruff: noqa: F811  (pytest fixtures are imported, then named as arguments)
-"""Publishing: both suites must pass on exactly what would go live."""
+"""Publishing: both suites must have been run. What they found is only a warning."""
 
 from typing import Any
 from uuid import UUID
@@ -65,6 +65,10 @@ def problems(body: Any) -> str:
     return " | ".join(f"{c['suite']}: {p}" for c in body["checks"] for p in c["problems"])
 
 
+def warnings(body: Any) -> str:
+    return " | ".join(f"{c['suite']}: {w}" for c in body["checks"] for w in c["warnings"])
+
+
 async def test_nothing_is_published_without_both_runs(world: World, model: Model) -> None:
     await document(world)
     before = await status(world)
@@ -112,10 +116,11 @@ async def test_publishing_freezes_what_was_tested_and_opens_a_new_draft(
 
 
 @pytest.mark.parametrize("change", ["instructions", "case", "document"])
-async def test_a_run_no_longer_counts_once_what_it_tested_changes(
+async def test_a_change_since_the_run_is_a_warning_not_a_refusal(
     world: World, model: Model, change: str
 ) -> None:
     await ready(world)
+    assert warnings(await status(world)) == ""
 
     if change == "instructions":
         async with get_session_factory()() as session:
@@ -130,26 +135,51 @@ async def test_a_run_no_longer_counts_once_what_it_tested_changes(
         await add_document(world.tenant_id, world.first, "new.pdf", ("ready", [("x", NEAR)]))
 
     body = await status(world)
-    assert body["ready"] is False and "changed" in problems(body)
-    await publish(world, expect=409)
+    assert body["ready"] is True and "changed" in warnings(body)
+    await publish(world)
 
 
-async def test_a_failing_retrieval_run_blocks_publishing(world: World, model: Model) -> None:
+async def test_a_failing_run_is_published_with_a_warning(
+    world: World, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "eval_min_cases", 20)
+    await document(world)
+    model.context_is_relevant = False
+    model.answer_is_right = False
+    await call(world, "POST", "/cases", case("Refunds?", "rag", critical=True), expect=201)
+    await call(world, "POST", "/cases", case("Refunds?"), expect=201)
+    for suite in ("rag", "agent"):
+        assert (await run(world, suite))["gate_passed"] is False
+
+    body = await status(world)
+
+    assert body["ready"] is True and problems(body) == ""
+    assert "rag: pass rate 0% is under 90%" in warnings(body)
+    assert "rag: 1 must-pass cases failed" in warnings(body)
+    assert "needs 20" in warnings(body)
+    assert (await publish(world))["live"]["number"] == 1
+
+
+async def test_a_run_that_did_not_finish_does_not_count(
+    world: World, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
     await document(world)
     for suite in ("rag", "agent"):
         await call(world, "POST", "/cases", case("Refunds?", suite), expect=201)
-    await run(world, "agent")
-    model.context_is_relevant = False
+    await run(world, "rag")
 
-    report = await run(world, "rag")
+    async def down(messages: list[BaseMessage]) -> AIMessage:
+        raise TimeoutError
 
-    assert report["gate_passed"] is False
-    assert "rag: pass rate 0% is under 90%" in problems(await status(world))
+    monkeypatch.setattr(model, "ainvoke", down)
+    assert (await run(world, "agent"))["status"] == "failed"
+
+    body = await status(world)
+    assert body["ready"] is False and "agent: run the evals" in problems(body)
+    await publish(world, expect=409)
 
 
-async def test_the_database_refuses_a_version_without_both_passes(
-    world: World, model: Model
-) -> None:
+async def test_the_database_refuses_a_version_without_both_runs(world: World, model: Model) -> None:
     await document(world)
     await call(world, "POST", "/cases", case("Refunds?"), expect=201)
     await run(world, "agent")
@@ -157,7 +187,7 @@ async def test_the_database_refuses_a_version_without_both_passes(
     async with get_session_factory()() as session:
         set_tenant(session, world.tenant_id)
         connection = await session.connection()
-        with pytest.raises(DBAPIError, match="no passing eval run"):
+        with pytest.raises(DBAPIError, match="no finished eval run"):
             await connection.execute(
                 text(
                     "UPDATE assistants SET published_version_id = "

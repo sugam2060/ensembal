@@ -92,7 +92,7 @@ export function AdvicePanel(props: Props) {
       {advice.applied_at ? (
         <p className="text-muted-foreground">
           Applied. The failed cases are tried again below. Start a new run of
-          both suites to publish.
+          both suites to check the change.
         </p>
       ) : advice.stale ? (
         <div className="flex flex-wrap items-center gap-2">

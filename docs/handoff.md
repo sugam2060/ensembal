@@ -238,7 +238,9 @@ New tenants won't have test data, so generate draft cases from their documents. 
 
 **Measure:** retrieval recall at k, answer correctness (LLM judge), faithfulness to sources (LLM judge), refusal correctness, latency and cost.
 
-**A version may be published when:**
+**Changed by [decision 0023](decisions/0023-publish-with-warnings.md):** publishing requires only that each suite has a finished run on the draft. The four rules below are now warnings the publisher confirms.
+
+**A version meets the targets when:**
 1. Each suite (retrieval and agent) has at least 20 approved cases.
 2. Every `critical` case passes.
 3. The pass rate of each suite is at least 90% (first set at 85%, raised in decision 0017).

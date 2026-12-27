@@ -1,7 +1,7 @@
 """One analysis of a run's failed cases: why, and one change that might fix them.
 
 It only suggests. A person applies it to the draft, the failed cases are tried again,
-and publishing still takes a full run, so the gate reads what it read before.
+and only a full run changes what publishing reports.
 """
 
 import logging

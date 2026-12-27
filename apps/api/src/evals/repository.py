@@ -93,15 +93,15 @@ async def active_run(session: AsyncSession, assistant_id: UUID, suite: str) -> b
     return (await session.exec(query.limit(1))).first() is not None
 
 
-async def passing_run(session: AsyncSession, version_id: UUID, suite: str) -> EvalRun | None:
-    """The pass the version was published on: not one that finished after it was frozen."""
+async def published_run(session: AsyncSession, version_id: UUID, suite: str) -> EvalRun | None:
+    """The run the version was published on: not one that finished after it was frozen."""
     query = (
         select(EvalRun)
         .join(AssistantVersion, col(AssistantVersion.id) == col(EvalRun.assistant_version_id))
         .where(
             col(EvalRun.assistant_version_id) == version_id,
             col(EvalRun.suite) == suite,
-            col(EvalRun.gate_passed).is_(True),
+            col(EvalRun.status) == "completed",
             col(EvalRun.finished_at) <= col(AssistantVersion.frozen_at),
         )
         .order_by(col(EvalRun.created_at).desc())

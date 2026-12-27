@@ -56,6 +56,18 @@ export function PublishPanel({ tenantId, assistantId, canEdit }: Props) {
   if (status.isPending) return <Skeleton className="m-6 h-24" />;
   if (status.isError) return <LoadError onRetry={() => void status.refetch()} />;
   const { ready, checks, live, versions } = status.data;
+  const warnings = checks.flatMap((check) =>
+    check.warnings.map((warning) => `${SUITES[check.suite]}: ${warning}`),
+  );
+  const publishButton = (
+    <Button
+      disabled={busy}
+      onClick={warnings.length ? undefined : () => publish.mutate(target)}
+    >
+      <LuRocket aria-hidden="true" />
+      {publish.isPending ? "Publishing…" : "Publish"}
+    </Button>
+  );
 
   return (
     <section className="space-y-4 border-b p-6" aria-labelledby="publish-heading">
@@ -85,11 +97,15 @@ export function PublishPanel({ tenantId, assistantId, canEdit }: Props) {
                 onConfirm={() => off.mutate(target)}
               />
             )}
-            {ready && (
-              <Button disabled={busy} onClick={() => publish.mutate(target)}>
-                <LuRocket aria-hidden="true" />
-                {publish.isPending ? "Publishing…" : "Publish"}
-              </Button>
+            {ready && warnings.length === 0 && publishButton}
+            {ready && warnings.length > 0 && (
+              <ConfirmDialog
+                trigger={publishButton}
+                title="Publish with warnings?"
+                description={`Visitors may get wrong answers. ${warnings.join(". ")}.`}
+                confirm="Publish anyway"
+                onConfirm={() => publish.mutate(target)}
+              />
             )}
           </div>
         )}
@@ -97,15 +113,29 @@ export function PublishPanel({ tenantId, assistantId, canEdit }: Props) {
 
       {!ready && (
         <div className="rounded-lg border bg-muted/40 p-4 text-sm">
-          <p className="font-medium">To publish the draft, both evals must pass:</p>
+          <p className="font-medium">To publish the draft, run both evals:</p>
           <ul className="mt-2 space-y-1">
             {checks.map((check) => (
               <li key={check.suite}>
                 <span className="font-medium">{SUITES[check.suite]}: </span>
                 <span className="text-muted-foreground">
-                  {check.problems.length ? check.problems.join(", ") : "passed"}
+                  {check.problems.length ? check.problems.join(", ") : "run"}
                 </span>
               </li>
+            ))}
+          </ul>
+          <Button asChild variant="link" className="mt-1 h-auto p-0">
+            <Link href={`/accounts/${tenantId}/evals/${assistantId}`}>Open evals</Link>
+          </Button>
+        </div>
+      )}
+
+      {warnings.length > 0 && (
+        <div className="rounded-lg border border-destructive/40 p-4 text-sm">
+          <p className="font-medium">Warnings. You can still publish:</p>
+          <ul className="mt-2 space-y-1 text-muted-foreground">
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
             ))}
           </ul>
           <Button asChild variant="link" className="mt-1 h-auto p-0">

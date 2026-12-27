@@ -7,6 +7,7 @@ from pydantic import BaseModel
 class Check(BaseModel):
     suite: str
     problems: list[str]
+    warnings: list[str]
 
 
 class VersionInfo(BaseModel):

@@ -1,4 +1,4 @@
-"""Publishing moves one pointer to a version that passed its evals."""
+"""Publishing moves one pointer to a version whose evals have been run."""
 
 import logging
 from typing import Any
@@ -24,7 +24,7 @@ class PublishingService:
         assistant, draft = await workspaces.assistant_and_draft(session, assistant_id)
         documents = await live_version_ids(session, assistant_id)
         checks = [
-            Check(suite=c.suite, problems=c.problems)
+            Check(suite=c.suite, problems=c.problems, warnings=c.warnings)
             for c in await readiness(session, draft, documents)
         ]
         versions = [
@@ -66,7 +66,7 @@ class PublishingService:
     async def restore(
         self, session: AsyncSession, assistant_id: UUID, version_id: UUID
     ) -> PublishStatus:
-        """Back to an earlier version, which passed when it was first published."""
+        """Back to an earlier version, whose evals were run when it was first published."""
         frozen = {v.id: v for v in await workspaces.frozen_versions(session, assistant_id)}
         if version_id not in frozen:
             raise NotFoundError("published version not found")

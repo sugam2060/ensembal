@@ -14,6 +14,7 @@ export const publishStatusSchema = z.object({
     z.object({
       suite: z.enum(["rag", "agent"]),
       problems: z.array(z.string()),
+      warnings: z.array(z.string()),
     }),
   ),
   live: versionSchema.nullable(),

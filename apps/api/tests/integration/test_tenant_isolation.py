@@ -235,12 +235,12 @@ async def test_the_app_cannot_call_the_operator_function_or_grant_credits() -> N
             await session.commit()
 
 
-async def test_a_version_without_a_passing_eval_cannot_be_published() -> None:
+async def test_a_version_without_a_finished_eval_cannot_be_published() -> None:
     a = await seed()
 
     async with session_for(a.tenant_id) as session:
         publish = update(Assistant).where(col(Assistant.id) == a.assistant_id)
-        with pytest.raises(DBAPIError, match="no passing eval run"):
+        with pytest.raises(DBAPIError, match="no finished eval run"):
             await session.exec(publish.values(published_version_id=a.version_id))
 
 

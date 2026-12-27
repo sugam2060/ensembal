@@ -203,7 +203,7 @@ function RunSummary({ run, creditNanos }: { run: Run; creditNanos?: number }) {
             : `Running: ${run.done} of ${run.total}`}
         {run.gate_passed !== null && (
           <Badge variant={run.gate_passed ? "default" : "destructive"}>
-            {run.gate_passed ? "Passed the gate" : "Below the gate"}
+            {run.gate_passed ? "Meets the targets" : "Has warnings"}
           </Badge>
         )}
       </p>

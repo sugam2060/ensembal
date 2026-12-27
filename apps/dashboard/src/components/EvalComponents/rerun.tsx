@@ -71,7 +71,7 @@ export function Rerun({
                 : "fails"}
             <span className="font-normal text-muted-foreground">
               {" "}
-              · not counted. Start a new run to publish.
+              · not counted. Start a new run to check it.
             </span>
           </p>
           {latest.answer !== null && (

@@ -1,4 +1,4 @@
-"""May the draft be published? Both suites' latest runs must pass on what is there now."""
+"""May the draft be published? Each suite must have been run; what it found is advice."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -18,7 +18,8 @@ SUITES = ("rag", "agent")
 @dataclass(frozen=True)
 class SuiteCheck:
     suite: str
-    problems: list[str]  # empty when this suite allows publishing
+    problems: list[str]  # what stops publishing: the suite has not been run
+    warnings: list[str]  # what the person publishing should know, and may ignore
 
 
 async def readiness(
@@ -26,44 +27,36 @@ async def readiness(
 ) -> list[SuiteCheck]:
     """Against exactly these documents, which are the ones publishing would freeze."""
     documents = {str(v) for v in document_versions}
-    return [
-        SuiteCheck(suite, await _problems(session, draft, suite, documents)) for suite in SUITES
-    ]
+    return [await _check(session, draft, suite, documents) for suite in SUITES]
 
 
-async def _problems(
+async def _check(
     session: AsyncSession, draft: AssistantVersion, suite: str, documents: set[str]
-) -> list[str]:
+) -> SuiteCheck:
     assert draft.id is not None
     gate: Gate = current_gate()
     run = await repository.latest_completed(session, draft.id, suite)
     if run is None:
-        return ["run the evals on this draft"]
+        return SuiteCheck(suite, ["run the evals on this draft"], [])
 
     cases, quotes = await approved_cases(session, draft.assistant_id, suite)
     used = run.config
-    stale = []
+    warnings = []
     if run.test_set_hash != test_set_hash(cases, quotes):
-        stale.append("the approved questions changed since the last run")
+        warnings.append("the approved questions changed since the last run")
     if (used.get("model"), used.get("instructions"), used.get("tuning")) != (
         draft.model,
         draft.instructions,
         Tuning.model_validate(draft.retrieval_settings).model_dump(),
     ):
-        stale.append("the assistant's settings changed since the last run")
+        warnings.append("the assistant's settings changed since the last run")
     if set(used.get("documents", [])) != documents:
-        stale.append("the documents changed since the last run")
-    if stale:
-        return stale
+        warnings.append("the documents changed since the last run")
 
     results = await repository.results_of(session, _id(run.id))
     compared, _ = await compared_with_published(session, run, results)
     marks = [(bool(r.passed), bool(r.case_snapshot["critical"])) for r in results]
-    reasons = failures(gate, marks, compared)
-    # The database checks the run's own verdict, which used the rules of its day.
-    if not reasons and not run.gate_passed:
-        reasons = ["the publish rules changed since the last run"]
-    return reasons
+    return SuiteCheck(suite, [], warnings + failures(gate, marks, compared))
 
 
 def _id(value: UUID | None) -> UUID:
