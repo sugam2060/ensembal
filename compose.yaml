@@ -27,10 +27,9 @@ x-ai: &ai
 
 x-api: &api
   build:
-    context: ./apps/api
-    # The chat widget is built into the API's image, which serves it.
-    additional_contexts:
-      widget-src: ./apps/widget
+    # From the root: the chat widget is built into the API's image, which serves it.
+    context: .
+    dockerfile: apps/api/Dockerfile
   image: support-platform-api
   environment:
     <<: *ai

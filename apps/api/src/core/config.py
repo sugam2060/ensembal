@@ -2,9 +2,12 @@
 
 from functools import lru_cache
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from core.keep_awake import parse_hours
 
 
 class Settings(BaseSettings):
@@ -12,6 +15,13 @@ class Settings(BaseSettings):
 
     app_name: str = "support-platform"
     docs_enabled: bool = False
+    # For hosts with no separate worker (docs/decisions/0020-deployment.md). Linux only.
+    run_worker_in_api: bool = False
+    # Addresses to request so a host does not put the service to sleep, comma separated.
+    # Empty: off. The hours are local to the timezone; the same start and end mean all day.
+    keep_awake_urls: str = ""
+    keep_awake_hours: str = "08:00-19:00"
+    keep_awake_timezone: str = "UTC"
     # Recorded on each new assistant version.
     answer_model: str = "claude-sonnet-5-6"
     # One credit, in nano-USD: 10,000,000 is $0.01. The markup is on the provider's price.
@@ -26,6 +36,8 @@ class Settings(BaseSettings):
     # `npm run build` in apps/widget. In the image it is copied to /app/widget.
     widget_dist_dir: Path = Path(__file__).parents[3] / "widget" / "dist"
     public_url: str = "http://localhost:8000"
+    # The header the host's proxy always overwrites with the visitor's address.
+    client_ip_header: str | None = None
     widget_messages_per_minute: int = Field(default=10, ge=1)  # per visitor session
     widget_turns_per_conversation: int = Field(default=30, ge=1)
     widget_max_replies: int = Field(default=50, ge=1)  # being written at once, per process
@@ -92,6 +104,16 @@ class Settings(BaseSettings):
     db_pool_timeout: float = Field(default=30, gt=0)  # seconds to wait for a free one
     db_pool_recycle: int = Field(default=1800, ge=-1)  # replace after this age; -1 never
     db_pool_pre_ping: bool = True  # test a connection before handing it out
+
+    @model_validator(mode="after")
+    def readable_window(self) -> "Settings":
+        """A typing mistake here would otherwise only show as a slow site."""
+        parse_hours(self.keep_awake_hours)
+        try:
+            ZoneInfo(self.keep_awake_timezone)
+        except ZoneInfoNotFoundError as error:
+            raise ValueError(f"unknown timezone {self.keep_awake_timezone}") from error
+        return self
 
     @model_validator(mode="after")
     def whole_bucket(self) -> "Settings":

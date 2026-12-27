@@ -6,6 +6,7 @@ Read this first. Sections 1–7 are the spec; this section is the progress again
 
 ### Next step
 
+0. **Deploy** by following [deploy.md](deploy.md). The code is ready; nothing has run on Render or Neon yet.
 1. **Stage D of publishing and the widget:** browser tests with the host page on another origin (blocked website, hostile styles, keyboard only, screen reader), then a last review. Until then the Phase 3 check is not met.
 2. **Try it with real models:** publish an assistant and chat on a website. Nothing in the widget path has run against a real model.
 3. **Finish Phase 1:** the "everything in the prompt" baseline, an eval report on a real company's documents, and 50 hand labels to check the judge.
@@ -21,7 +22,7 @@ Ask me for the monthly model budget before making any live call yourself. No bud
 | 2: Tenants and credits | Built, with tests for forced RLS and 50 parallel holds. |
 | 3: Widget | Built. The end-to-end browser tests and the accessibility check are not done. |
 | 4: Dashboard | Mostly built. There is no page for reading visitors' conversations. |
-| 5: Launch | Not started. |
+| 5: Launch | Prepared for Render and Neon ([0020](decisions/0020-deployment.md)); not deployed. Backups, alerts and the load test are not started. |
 
 ### Built
 

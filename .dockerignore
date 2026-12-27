@@ -1,0 +1,15 @@
+# For apps/api/Dockerfile, which builds from the repository root (compose.yaml, Render).
+# Nothing but the API and the widget goes in, and never a .env.
+*
+!apps/api
+!apps/widget
+**/.env*
+**/.venv
+**/__pycache__
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+**/dist
+apps/api/var
+apps/widget/demo

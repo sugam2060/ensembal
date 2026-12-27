@@ -281,6 +281,7 @@ dependencies = [
     { name = "asyncpg" },
     { name = "boto3" },
     { name = "fastapi", extra = ["standard"] },
+    { name = "httpx" },
     { name = "jinja2" },
     { name = "langchain-anthropic" },
     { name = "langchain-classic" },
@@ -300,6 +301,7 @@ dependencies = [
     { name = "ragas" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "sqlmodel" },
+    { name = "tzdata" },
 ]
 
 [package.dev-dependencies]
@@ -317,6 +319,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.32.0" },
     { name = "boto3", specifier = ">=1.45.8" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.168.5" },
+    { name = "httpx", specifier = ">=0.29" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "langchain-anthropic", specifier = ">=1.9.3" },
     { name = "langchain-classic", specifier = ">=1.1.0" },
@@ -336,6 +339,7 @@ requires-dist = [
     { name = "ragas", specifier = ">=0.4.4" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.10" },
     { name = "sqlmodel", specifier = ">=0.0.52" },
+    { name = "tzdata", specifier = ">=2026.6" },
 ]
 
 [package.metadata.requires-dev]

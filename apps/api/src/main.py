@@ -1,12 +1,17 @@
 """Application entry point: builds the FastAPI app (NestJS: main.ts)."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from zoneinfo import ZoneInfo
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+import jobs
 from app_module import register_modules
+from core import keep_awake
 from core.config import get_settings
 from core.errors import AppError
 from core.limits import BodyLimit
@@ -21,11 +26,32 @@ from widget.stream import drain as drain_replies
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Again: `fastapi run` imports the app first and configures logging after.
     setup_logging()
+    background = start_background_tasks()
     yield
     await drain_replies()  # before the model calls they are made of
+    for task in background:
+        task.cancel()  # the worker finishes its running jobs first
+    await asyncio.gather(*background, return_exceptions=True)
     await drain()
     flush_traces()
     await dispose_engine()
+
+
+def start_background_tasks() -> list[asyncio.Task[None]]:
+    """What a single free instance has to run beside the API. Both are off by default."""
+    settings = get_settings()
+    tasks = []
+    if settings.run_worker_in_api:
+        tasks.append(asyncio.create_task(jobs.keep_working()))
+    if urls := [url.strip() for url in settings.keep_awake_urls.split(",") if url.strip()]:
+        ping = keep_awake.run(
+            urls,
+            keep_awake.parse_hours(settings.keep_awake_hours),
+            ZoneInfo(settings.keep_awake_timezone),
+            httpx.AsyncClient(timeout=10),
+        )
+        tasks.append(asyncio.create_task(ping))
+    return tasks
 
 
 async def handle_app_error(request: Request, error: Exception) -> JSONResponse:

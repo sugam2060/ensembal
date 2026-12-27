@@ -3,8 +3,9 @@
 A business builds a support assistant from its own documents, tests it, and embeds it with one
 script tag. No assistant version goes live until it passes an evaluation run.
 
-Built so far: accounts, login, roles and workspaces. Ingestion, answers, evaluation and the
-widget are not built yet. The spec is [docs/handoff.md](docs/handoff.md).
+Built: accounts, documents, answers with citations, evaluation, publishing and the widget.
+What is left is in [docs/handoff.md](docs/handoff.md), which is also the spec. To put it online:
+[docs/deploy.md](docs/deploy.md).
 
 ## Start
 

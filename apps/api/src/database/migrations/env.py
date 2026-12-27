@@ -7,7 +7,7 @@ from typing import Any, Literal
 from alembic import context
 from alembic.autogenerate.api import AutogenContext
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Connection, pool
+from sqlalchemy import Connection, pool, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 
@@ -62,6 +62,11 @@ def run_sync_migrations(connection: Connection) -> None:
 async def run_migrations_online() -> None:
     engine = create_async_engine(database_url(), poolclass=pool.NullPool)
     async with engine.connect() as connection:
+        # A hosted owner (Neon) is not a superuser: without this it cannot act as the roles the
+        # migrations create, which they do to give them tables and functions. Postgres 16+.
+        # A statement, not a connection parameter: Neon drops those.
+        await connection.execute(text("SET createrole_self_grant = 'set, inherit'"))
+        await connection.commit()  # or Alembic would join this transaction and never commit
         await connection.run_sync(run_sync_migrations)
     await engine.dispose()
 
