@@ -102,7 +102,7 @@ export function WorkspaceFields({ form, models, processing = false }: Props) {
             control={form.control}
             name="tuning.max_answer_words"
             label="Longest answer, in words"
-            hint="50 to 1500"
+            hint="15 to 1500"
           />
           {processing && (
             <NumberField

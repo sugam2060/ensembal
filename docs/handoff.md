@@ -32,7 +32,7 @@ Ask me for the monthly model budget before making any live call yourself. No bud
 | Assistants | Create and edit, a model from the catalogue ([0007](decisions/0007-model-catalogue.md)), appearance of the widget. How documents are processed is set at creation only. |
 | Credits | Allocated to each assistant, held and settled around every model call ([0008](decisions/0008-credit-wallets.md)). |
 | Documents | PDF only. Parsed by LlamaParse, section-aware chunks with figure descriptions, changed pages only on a new version ([0010](decisions/0010-pdf-parsing.md), [0011](decisions/0011-chunking-and-vectors.md), [0013](decisions/0013-document-updates.md)). Files in Cloudflare R2 ([0012](decisions/0012-file-storage.md)). |
-| Retrieval and agent | Hybrid search reranked by Voyage, a LangGraph agent with citations and refusals, test search and test chat pages ([0014](decisions/0014-retrieval.md), [0015](decisions/0015-support-agent.md)). |
+| Retrieval and agent | Hybrid search reranked by Voyage, a LangGraph ReAct agent with refusals, test search and test chat pages ([0014](decisions/0014-retrieval.md), [0015](decisions/0015-support-agent.md), [0024](decisions/0024-react-agent.md)). |
 | Evals | RAG and agent suites, generated or written cases, runs in the worker ([0016](decisions/0016-evals.md)). |
 | Publishing | Both suites at 90% with 20 or more approved cases each. Rollback and turn off ([0017](decisions/0017-publishing.md)). |
 | Widget | Sessions, streaming chat, short-term memory, contact form, limits, 30-day deletion ([0018](decisions/0018-widget-api.md)); loader and chat page in `apps/widget` ([0019](decisions/0019-widget.md)). How to embed it: [apps/widget/README.md](../apps/widget/README.md). |
@@ -198,23 +198,24 @@ Built: both searches, fused and reranked with Voyage `rerank-3` ([decision 0014]
 
 ### 3.6 Answer flow
 
-Use a fixed flow, not an open-ended agent loop:
+A ReAct agent with one job and two tools ([decision 0024](decisions/0024-react-agent.md), which replaced the fixed flow first specified here):
 
 ```
-rewrite question (only when there is history) → retrieve → answer OR cannot_answer
+model → search_documents → model → … → answer OR cannot_answer
 ```
 
-- Always retrieve. Don't let the model decide whether to look things up.
-- The model either writes an answer with numbered citations or calls a `cannot_answer(reason)` tool. This makes refusals measurable.
-- The server checks that every citation number refers to a chunk that was retrieved, and removes any that don't.
+- The model decides when to search, at most three times. It may not settle a question without having searched: only a greeting, thanks or goodbye can be answered without, and the server checks that.
+- The business's instructions come first in the prompt, then the few rules they cannot override.
+- Answers carry no citations and never mention documents. The model is not told file names.
+- `cannot_answer(reply)` carries what to say to the visitor. This keeps refusals measurable.
 - When it can't answer, the widget offers a contact form that creates a ticket for the tenant.
 - Treat document text and visitor messages as untrusted data in the prompt. Version 1 has no tools that change anything, which limits the damage from prompt injection.
 
-Built, with up to two further searches by the model ([decision 0015](decisions/0015-support-agent.md)); streaming, memory and tickets are built too ([decision 0018](decisions/0018-widget-api.md)).
+Streaming, memory and tickets are built too ([decision 0018](decisions/0018-widget-api.md)).
 
 ### 3.7 Streaming
 
-- The widget receives only `text`, `citation`, `cannot_answer`, `error` and `done`. Never send thinking, tool inputs, prompts or credit balances to visitors.
+- The widget receives only `text`, `cannot_answer`, `error` and `done`. Never send thinking, tool inputs, prompts or credit balances to visitors.
 - Use `fetch` with a stream reader, because `EventSource` cannot send POST requests. The parser must handle events and UTF-8 characters split across network chunks. Test it with input split at every byte.
 
 ### 3.8 Credits

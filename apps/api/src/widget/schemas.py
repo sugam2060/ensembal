@@ -45,17 +45,10 @@ class TicketIn(Input):
     question: Annotated[str, _words(MAX_MESSAGE)]
 
 
-class Source(BaseModel):
-    number: int
-    title: str
-    page: int | None
-
-
 class Said(BaseModel):
     role: Literal["user", "assistant"]
     text: str
     cannot_answer: bool
-    citations: list[Source]
 
 
 class Transcript(BaseModel):

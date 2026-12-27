@@ -6,7 +6,7 @@ from assistant import memory
 from assistant.schemas import AgentConfig, Turn
 from auth.dependencies import EditorAccess
 from chat.dependencies import AgentServiceDep
-from chat.schemas import ChatRequest, ChatResponse, CitationInfo
+from chat.schemas import ChatRequest, ChatResponse, PassageInfo
 from core.config import get_settings
 from workspaces.service import draft_settings
 
@@ -30,15 +30,9 @@ async def test_chat(
     return ChatResponse(
         text=reply.text,
         refusal=reply.refusal,
-        citations=[
-            CitationInfo(
-                number=c.number,
-                chunk_id=c.passage.chunk_id,
-                title=c.passage.title,
-                page=c.passage.page,
-                content=c.passage.content,
-            )
-            for c in reply.citations
+        passages=[
+            PassageInfo(chunk_id=p.chunk_id, title=p.title, page=p.page, content=p.content)
+            for p in reply.passages
         ],
         searches=reply.searches,
         cost_nanos=reply.cost_nanos,

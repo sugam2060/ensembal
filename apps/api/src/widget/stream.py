@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 HEARTBEAT_SECONDS = 15  # proxies close a silent connection
 DRAIN_SECONDS = 150
 
-# (name, data), then None. Only text, citation, cannot_answer, error and done.
+# (name, data), then None. Only text, cannot_answer, error and done.
 Events = asyncio.Queue[tuple[str, dict[str, Any]] | None]
 
 _running: set[asyncio.Task[None]] = set()

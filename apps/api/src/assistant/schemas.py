@@ -30,17 +30,10 @@ class Visit:
 
 
 @dataclass(frozen=True)
-class Citation:
-    number: int  # as written in the answer
-    passage: Passage
-
-
-@dataclass(frozen=True)
 class AgentReply:
     text: str  # empty when it refused
-    refusal: str | None
-    citations: list[Citation]
-    passages: list[Passage]  # everything retrieved, in the order it was numbered
+    refusal: str | None  # when it cannot answer: what to tell the person
+    passages: list[Passage]  # everything retrieved
     query: str  # what was searched for first
     searches: int
     cost_nanos: int

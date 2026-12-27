@@ -174,7 +174,7 @@ header button:focus-visible {
   font-size: 17px;
 }
 
-/* The visitor speaks in a bubble; an answer is set as a page, with its sources under it. */
+/* The visitor speaks in a bubble; an answer is set as a page. */
 .from-visitor {
   align-self: flex-end;
   max-width: 82%;
@@ -223,34 +223,6 @@ code {
 a {
   color: var(--accent-ink);
   text-underline-offset: 2px;
-}
-
-.cite {
-  display: inline-block;
-  min-width: 17px;
-  margin-left: 2px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: color-mix(in oklab, var(--accent) 16%, var(--paper));
-  color: var(--ink);
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 17px;
-  text-align: center;
-  vertical-align: 2px;
-}
-
-.sources {
-  align-self: stretch;
-  padding: 8px 0 0 22px;
-  border-top: 1px solid var(--rule);
-  color: var(--soft);
-  font-size: 13px;
-}
-
-.sources li::marker {
-  color: var(--accent-ink);
-  font-weight: 650;
 }
 
 .copy {

@@ -59,8 +59,6 @@ def streaming(monkeypatch: pytest.MonkeyPatch) -> list[list[BaseMessage]]:
 
     async def ainvoke(self: Model, messages: list[BaseMessage]) -> AIMessage:
         asked = str(messages[0].content)
-        if asked.startswith("Rewrite"):
-            return message("How long do refunds take?")
         if asked.startswith("Summarize"):
             return message("They asked about refunds.")
         return await real(self, messages)
@@ -168,9 +166,10 @@ async def test_a_reply_streams_and_is_kept(world: World, model: Model) -> None:
     response = await say(world, key, bearer, "How long do refunds take?")
 
     said = events(response)
-    assert [name for name, _ in said] == ["text", "citation", "done"]
-    assert said[1][1] == {"number": 1, "title": "guide.pdf", "page": 1}
-    assert said[2][1]["text"] == "Refunds take a week [1]."
+    assert [name for name, _ in said] == ["text", "done"]
+    assert said[1][1]["text"] == "Refunds take a week."
+    assert set(said[1][1]) == {"message_id", "text"}
+    assert "guide.pdf" not in response.text
     assert "chunk" not in response.text and "cost" not in response.text
     chat = response.headers["x-conversation-key"]
     painted = await world.client.get(
@@ -178,7 +177,8 @@ async def test_a_reply_streams_and_is_kept(world: World, model: Model) -> None:
         headers={"authorization": f"Bearer {bearer}", "x-conversation-key": chat},
     )
     assert [m["role"] for m in painted.json()["messages"]] == ["user", "assistant"]
-    assert painted.json()["messages"][1]["citations"][0]["title"] == "guide.pdf"
+    assert "citations" not in painted.json()["messages"][1]
+    assert "guide.pdf" not in painted.text
 
 
 async def test_every_call_a_visitor_causes_counts_against_the_daily_limit(
@@ -246,13 +246,25 @@ async def test_the_answering_model_sees_earlier_turns_from_our_database(
     assert "<assistant>Refunds take a week.</assistant>" in asked
 
 
-async def test_a_question_without_an_answer_says_only_that(world: World, model: Model) -> None:
+async def test_a_question_without_an_answer_is_told_in_the_assistants_words(
+    world: World, model: Model
+) -> None:
     key = await live(world)
+    bearer = await token(world, key)
 
-    said = events(await say(world, key, await token(world, key), "What is the weather?"))
+    response = await say(world, key, bearer, "What is the weather?")
 
-    assert said[0] == ("cannot_answer", {})
-    assert "not covered" not in json.dumps(said)
+    said = events(response)
+    assert said == [("cannot_answer", {"text": "I can only help with orders."})]
+    painted = await world.client.get(
+        f"/v1/widget/{key}/conversation",
+        headers={
+            "authorization": f"Bearer {bearer}",
+            "x-conversation-key": response.headers["x-conversation-key"],
+        },
+    )
+    kept = painted.json()["messages"][1]
+    assert kept["cannot_answer"] is True and kept["text"] == "I can only help with orders."
 
 
 async def test_an_idle_conversation_is_not_resumed(world: World, model: Model) -> None:

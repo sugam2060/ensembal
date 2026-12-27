@@ -32,12 +32,6 @@ describe("markdown", () => {
     expect(html("a_b_c costs 2 * 3 * 4")).toBe("<p>a_b_c costs 2 * 3 * 4</p>");
   });
 
-  it("shows citations as numbers", () => {
-    expect(html("Yes [1][12].")).toBe(
-      '<p>Yes <sup class="cite">1</sup><sup class="cite">12</sup>.</p>',
-    );
-  });
-
   it("links only to https and mail", () => {
     expect(html("[a](https://x.test/p?q=1) [b](mailto:a@x.test)")).toBe(
       `<p><a href="https://x.test/p?q=1" ${NEW_TAB}>a</a> <a href="mailto:a@x.test" ${NEW_TAB}>b</a></p>`,

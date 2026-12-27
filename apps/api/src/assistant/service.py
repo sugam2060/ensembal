@@ -17,8 +17,6 @@ from retrieval.service import Passage, RetrievalService
 
 logger = logging.getLogger(__name__)
 
-REWRITE_OUTPUT = 2048  # a question, and the reasoning before it
-
 
 async def _ask(
     chat: MeteredChat,
@@ -57,7 +55,6 @@ class AgentService:
         payer = ledger.Payer(tenant_id, assistant_id)
         tuning = config.tuning
         from_widget = visit is not None
-        known: list[Passage] = []  # numbered as the graph numbers them
         answering = await metered_chat(
             self.sessions,
             payer,
@@ -66,16 +63,6 @@ class AgentService:
             max_output=tuning.max_output_tokens,
             effort=tuning.effort,
             tools=graph.TOOLS,
-            trace_text=trace_text,
-            from_widget=from_widget,
-        )
-        rewriting = await metered_chat(
-            self.sessions,
-            payer,
-            config.model,
-            purpose="rewrite",
-            max_output=REWRITE_OUTPUT,
-            effort="low",
             trace_text=trace_text,
             from_widget=from_widget,
         )
@@ -94,17 +81,13 @@ class AgentService:
                 from_widget=from_widget,
             )
             searched += found.cost_nanos
-            seen = {p.chunk_id for p in known}
-            known.extend(p for p in found.passages if p.chunk_id not in seen)
             return found.passages
 
-        async def rewrite(messages: Sequence[BaseMessage]) -> AIMessage:
-            return await _ask(rewriting, messages)
+        stream = AnswerStream(visit.on_text) if visit else None
 
-        stream = AnswerStream(visit.on_text, known) if visit else None
-
-        async def reply(messages: Sequence[BaseMessage]) -> AIMessage:
-            if stream is None:
+        async def reply(messages: Sequence[BaseMessage], show: bool) -> AIMessage:
+            # Nothing is shown that the guard may still throw away.
+            if stream is None or not show:
                 return await _ask(answering, messages)
             stream.start()
             said = await _ask(answering, messages, stream.feed)
@@ -113,7 +96,6 @@ class AgentService:
 
         agent = graph.build(
             search=search,
-            rewrite=rewrite,
             answer=reply,
             instructions=config.instructions,
             words=tuning.max_answer_words,
@@ -121,17 +103,11 @@ class AgentService:
         )
         state = await agent.ainvoke({"question": question, "history": list(history)})
 
-        refusal = state.get("refusal")
-        passages = state.get("passages", [])
-        text, citations = ("", []) if refusal else graph.cite(state["text"], passages)
-        if not refusal and not text:  # nothing but citations of things never retrieved
-            refusal = graph.GAVE_UP
         return AgentReply(
-            text=text,
-            refusal=refusal,
-            citations=citations,
-            passages=passages,
-            query=state["query"],
+            text=state.get("text", ""),
+            refusal=state.get("refusal"),
+            passages=state.get("passages", []),
+            query=state.get("query", question),
             searches=state.get("searches", 0),
-            cost_nanos=searched + answering.spent_nanos + rewriting.spent_nanos,
+            cost_nanos=searched + answering.spent_nanos,
         )

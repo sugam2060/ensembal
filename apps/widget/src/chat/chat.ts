@@ -17,15 +17,10 @@ export type Chat = {
   focus: () => void;
 };
 
-type Source = { number: number; title: string; page: number | null };
-type Said = {
-  role: "user" | "assistant";
-  text: string;
-  cannot_answer: boolean;
-  citations: Source[];
-};
+type Said = { role: "user" | "assistant"; text: string; cannot_answer: boolean };
 
-const NOT_FOUND = "I couldn't find that in what I have. The team can answer it by email.";
+// Only for a reply saved without words of its own.
+const NOT_FOUND = "Sorry, I can't help with that one. The team can answer it by email.";
 const FAILED = "Something went wrong.";
 const DROPPED = "The connection dropped before the answer finished.";
 
@@ -146,7 +141,6 @@ export function createChat(root: HTMLElement, config: ChatConfig, deps: Deps): C
       if (key) remember((conversation = key));
       let streamed = "";
       let due = false; // the whole answer is rebuilt each time, so not on every piece
-      const sources: Source[] = [];
       const read = eventReader((name, data) => {
         if (!current() || finished) return;
         const payload = data as Record<string, unknown>;
@@ -163,15 +157,13 @@ export function createChat(root: HTMLElement, config: ChatConfig, deps: Deps): C
                 body.classList.add("streaming");
               });
             }, 50);
-          } else if (name === "citation") {
-            sources.push(data as Source);
           } else if (name === "done") {
             finished = true;
-            complete(answer, body, String(payload.text), payload.citations as Source[]);
+            complete(answer, body, String(payload.text));
             status.textContent = body.textContent;
           } else if (name === "cannot_answer") {
             finished = true;
-            cannotAnswer(answer, body);
+            cannotAnswer(answer, body, String(payload.text ?? ""));
           } else if (name === "error") {
             finished = true;
             problem(answer, body, String(payload.message), payload.unavailable ? null : retry);
@@ -226,22 +218,9 @@ export function createChat(root: HTMLElement, config: ChatConfig, deps: Deps): C
     }
   }
 
-  function complete(
-    answer: HTMLElement,
-    body: HTMLElement,
-    text: string,
-    sources: Source[],
-  ): void {
+  function complete(answer: HTMLElement, body: HTMLElement, text: string): void {
     body.classList.remove("streaming");
     body.replaceChildren(markdown(text));
-    if (sources.length) {
-      const list = element("ol", { className: "sources", ariaLabel: "Sources" });
-      for (const source of sources) {
-        const where = source.page === null ? source.title : `${source.title}, page ${source.page}`;
-        list.append(element("li", { value: source.number }, where));
-      }
-      answer.append(list);
-    }
     const copy = element("button", { type: "button", className: "copy" }, "Copy");
     copy.addEventListener("click", () => {
       void navigator.clipboard?.writeText(text).then(() => (copy.textContent = "Copied"));
@@ -249,11 +228,11 @@ export function createChat(root: HTMLElement, config: ChatConfig, deps: Deps): C
     answer.append(copy);
   }
 
-  function cannotAnswer(answer: HTMLElement, body: HTMLElement): void {
+  function cannotAnswer(answer: HTMLElement, body: HTMLElement, said: string): void {
     body.classList.remove("streaming");
-    body.replaceChildren(element("p", {}, NOT_FOUND));
+    body.replaceChildren(markdown(said || NOT_FOUND));
     answer.append(ticketForm());
-    status.textContent = NOT_FOUND;
+    status.textContent = body.textContent;
   }
 
   /** Without `retry` there is nothing to try again, so offer to leave the question. */
@@ -337,8 +316,8 @@ export function createChat(root: HTMLElement, config: ChatConfig, deps: Deps): C
         const body = element("div", { className: "body" });
         const answer = element("div", { className: "from-assistant" }, body);
         add(answer);
-        if (said.cannot_answer) body.append(element("p", {}, NOT_FOUND));
-        else complete(answer, body, said.text, said.citations);
+        if (said.cannot_answer) body.append(markdown(said.text || NOT_FOUND));
+        else complete(answer, body, said.text);
       }
       log.scrollTop = log.scrollHeight;
     } catch {

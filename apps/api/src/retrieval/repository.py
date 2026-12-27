@@ -168,15 +168,6 @@ async def live_documents(session: AsyncSession, assistant_id: UUID) -> list[UUID
     return [found for found in (await session.exec(query)).all() if found is not None]
 
 
-async def documents_of(session: AsyncSession, chunk_ids: Sequence[UUID]) -> dict[UUID, UUID]:
-    query = (
-        select(col(Chunk.id), col(DocumentVersion.document_id))
-        .join(DocumentVersion, col(DocumentVersion.id) == col(Chunk.document_version_id))
-        .where(col(Chunk.id).in_(chunk_ids))
-    )
-    return {chunk: document for chunk, document in (await session.exec(query)).all()}
-
-
 async def texts_of(session: AsyncSession, chunk_ids: Sequence[UUID]) -> dict[UUID, str]:
     query = select(col(Chunk.id), col(Chunk.content)).where(col(Chunk.id).in_(chunk_ids))
     return dict((await session.exec(query)).all())

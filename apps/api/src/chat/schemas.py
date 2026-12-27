@@ -21,8 +21,7 @@ class ChatRequest(Input):
     history: list[HistoryTurn] = Field(default_factory=list, max_length=10)
 
 
-class CitationInfo(BaseModel):
-    number: int
+class PassageInfo(BaseModel):
     chunk_id: UUID
     title: str
     page: int | None
@@ -32,7 +31,7 @@ class CitationInfo(BaseModel):
 class ChatResponse(BaseModel):
     text: str
     refusal: str | None
-    citations: list[CitationInfo]
+    passages: list[PassageInfo]  # what was looked up, for the business only
     searches: int
     cost_nanos: int
     credit_nanos: int

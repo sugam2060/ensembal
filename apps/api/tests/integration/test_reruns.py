@@ -100,7 +100,7 @@ async def test_a_failed_case_is_tried_with_the_new_settings_and_never_counts(
     assert after["cost_nanos"] == report["cost_nanos"] and after["gate_passed"] is False
     assert now["rerun"]["counts"] is False and now["rerun"]["status"] == "done"
     assert now["rerun"]["passed"] is True and now["rerun"]["cost_nanos"] > 0
-    assert answers(await holds(world.tenant_id)) == 2  # held and settled like any other
+    assert answers(await holds(world.tenant_id)) == 4  # two calls each, held and settled
 
 
 async def test_a_retry_with_the_same_settings_does_not_replace_a_fail(
@@ -126,7 +126,7 @@ async def test_cases_that_never_ran_fill_the_run_one_at_a_time(world: World, mod
     assert halfway["status"] == "failed" and halfway["done"] == 1
     assert [n["case_id"] for n in halfway["not_run"]] == [second["case_id"]]
     assert halfway["results"][0]["rerun"]["counts"] is True
-    assert answers(await holds(world.tenant_id)) == 1
+    assert answers(await holds(world.tenant_id)) == 2  # one to search, one to answer
 
     done = await rerun(world, stopped, second["case_id"])
 

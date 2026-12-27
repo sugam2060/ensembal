@@ -17,11 +17,9 @@ const config: ChatConfig = {
 type Call = { url: string; method: string; headers: Record<string, string>; body: any };
 
 const frame = (name: string, data: unknown) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
-const source = { number: 1, title: "Returns", page: 2 };
 const answered = (text: string) =>
   frame("text", { delta: text }) +
-  frame("citation", source) +
-  frame("done", { message_id: "m", text, citations: [source] });
+  frame("done", { message_id: "m", text });
 
 const sse = (body: string) =>
   new Response(body, { headers: { "X-Conversation-Key": "chat-key" } });
@@ -78,8 +76,8 @@ describe("createChat", () => {
     expect(button(root, "Where is my order?")).toBeUndefined();
   });
 
-  it("shows the answer with its sources", async () => {
-    const { root, calls, chat } = setup(sse(answered("**30 days** [1].")));
+  it("shows the answer and no sources", async () => {
+    const { root, calls, chat } = setup(sse(answered("**30 days**.")));
 
     await send(chat, root, " Refunds? ");
 
@@ -87,7 +85,7 @@ describe("createChat", () => {
     expect(calls[0]!.headers.Authorization).toBe("Bearer first");
     expect(calls[0]!.body.message).toBe("Refunds?");
     expect(root.querySelector(".from-assistant strong")!.textContent).toBe("30 days");
-    expect(root.querySelector(".sources")!.textContent).toContain("Returns, page 2");
+    expect(root.querySelector(".from-assistant ol")).toBeNull();
     expect(root.querySelector("textarea")!.value).toBe("");
     expect(root.querySelector("[role=status]")!.textContent).toContain("30 days");
   });
@@ -137,13 +135,14 @@ describe("createChat", () => {
     expect(root.querySelector(".from-assistant")!.textContent).toContain("ok");
   });
 
-  it("drops what it showed and offers the contact form when it cannot answer", async () => {
-    const refused = frame("text", { delta: "Let me think about" }) + frame("cannot_answer", {});
+  it("shows the assistant's own words and the contact form when it cannot answer", async () => {
+    const refused = frame("text", { delta: "Let me think about" }) + frame("cannot_answer", { text: "I only help with orders." });
     const { root, calls, chat } = setup(sse(refused), new Response(null, { status: 201 }));
 
     await send(chat, root, "Do you sell boats?");
 
     expect(text(root)).not.toContain("Let me think");
+    expect(text(root)).toContain("I only help with orders.");
     const email = root.querySelector<HTMLInputElement>("input[type=email]")!;
     expect(root.querySelector<HTMLTextAreaElement>(".ticket textarea")!.value).toBe(
       "Do you sell boats?",
@@ -171,8 +170,10 @@ describe("createChat", () => {
     window.sessionStorage.setItem("chat:/v1/widget/pk", "chat-key");
     const said = {
       messages: [
-        { role: "user", text: "Refunds?", cannot_answer: false, citations: [] },
-        { role: "assistant", text: "30 days [1].", cannot_answer: false, citations: [source] },
+        { role: "user", text: "Refunds?", cannot_answer: false },
+        { role: "assistant", text: "30 days.", cannot_answer: false },
+        { role: "assistant", text: "Not something I know.", cannot_answer: true },
+        { role: "assistant", text: "", cannot_answer: true },
       ],
     };
     const { root, calls, chat } = setup(new Response(JSON.stringify(said)));
@@ -181,6 +182,8 @@ describe("createChat", () => {
 
     expect(calls[0]!.headers["X-Conversation-Key"]).toBe("chat-key");
     expect(text(root)).toContain("30 days");
+    expect(text(root)).toContain("Not something I know.");
+    expect(text(root)).toContain("Sorry, I can't help with that one. The team can answer it by email."); // one saved without words
     button(root, "New chat")!.click();
     expect(text(root)).not.toContain("30 days");
     expect(text(root)).toContain("Hi, how can I help?");

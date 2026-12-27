@@ -8,7 +8,6 @@ import asyncio
 import logging
 import secrets
 import time
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -33,11 +32,10 @@ from core.errors import (
     UnauthorizedError,
 )
 from database.db_engine import set_tenant
-from database.schema import Conversation, Message, MessageCitation, Ticket, WidgetSession
+from database.schema import Conversation, Message, Ticket, WidgetSession
 from llm.factory import metered_chat
-from retrieval.service import documents_of
 from widget import page, repository, stream
-from widget.schemas import Appearance, Said, SessionInfo, Source, TicketIn, Transcript
+from widget.schemas import Appearance, Said, SessionInfo, TicketIn, Transcript
 from workspaces.service import published_settings
 
 logger = logging.getLogger(__name__)
@@ -235,7 +233,7 @@ class WidgetService:
                     (m for m in said if m.client_id == message_id and m.role == "assistant"), None
                 )
                 if answered is not None:
-                    for event in await self._replay(session, answered):
+                    for event in self._closing(answered):
                         events.put_nowait(event)
                     events.put_nowait(None)
                     await repository.release(session, conversation.id)
@@ -275,14 +273,12 @@ class WidgetService:
             if conversation is None:
                 return Transcript(messages=[])
             said = await repository.messages(session, conversation.id)
-            sources = await self._sources(session, [m.id for m in said])
         return Transcript(
             messages=[
                 Said(
                     role=cast(Literal["user", "assistant"], m.role),
                     text=m.content,
                     cannot_answer=m.status == "cannot_answer",
-                    citations=sources.get(m.id, []),
                 )
                 for m in said
             ]
@@ -380,6 +376,7 @@ class WidgetService:
     ) -> list[tuple[str, dict[str, Any]]]:
         """Keep the reply, free the conversation and give the events that close it."""
         site = ask.visitor.site
+        said = (reply.refusal or reply.text) if reply else ""
         message = Message(
             id=uuid4(),
             tenant_id=site.tenant_id,
@@ -387,7 +384,7 @@ class WidgetService:
             assistant_version_id=site.version_id,
             client_id=ask.message_id,
             role="assistant",
-            content=reply.text.replace("\x00", "") if reply else "",  # Postgres takes no NUL
+            content=said.replace("\x00", ""),  # Postgres takes no NUL
             status="error" if reply is None else "cannot_answer" if reply.refusal else "complete",
             cannot_answer_reason=reply.refusal if reply else None,
             cost_nanos=reply.cost_nanos if reply else None,
@@ -398,51 +395,25 @@ class WidgetService:
             set_tenant(session, site.tenant_id)
             session.add(message)
             await session.flush()
-            if reply is not None and reply.citations:
-                documents = await documents_of(
-                    session, [c.passage.chunk_id for c in reply.citations]
-                )
-                session.add_all(
-                    MessageCitation(
-                        tenant_id=site.tenant_id,
-                        message_id=message.id,
-                        number=c.number,
-                        document_id=documents[c.passage.chunk_id],
-                        chunk_id=c.passage.chunk_id,
-                    )
-                    for c in reply.citations
-                    if c.passage.chunk_id in documents  # deleted since it was found
-                )
             await repository.release(session, ask.conversation_id)
             await session.commit()
         if reply is None:
             return []
-        if reply.refusal:
-            return [("cannot_answer", {})]
-        sources = [
-            Source(number=c.number, title=c.passage.title, page=c.passage.page).model_dump()
-            for c in reply.citations
-        ]
-        return self._closing(message.id, reply.text, sources)
+        return self._closing(message)
 
-    async def _replay(self, session: Any, message: Message) -> list[tuple[str, dict[str, Any]]]:
+    def _closing(self, message: Message) -> list[tuple[str, dict[str, Any]]]:
         if message.status == "cannot_answer":
-            return [("cannot_answer", {})]
-        sources = await self._sources(session, [message.id])
-        return self._closing(
-            message.id, message.content, [s.model_dump() for s in sources.get(message.id, [])]
-        )
-
-    def _closing(
-        self, message_id: UUID, text: str, sources: list[dict[str, Any]]
-    ) -> list[tuple[str, dict[str, Any]]]:
+            return [("cannot_answer", {"text": message.content})]
         # `done` carries the whole checked text: the widget shows that, whatever streamed.
-        done = {"message_id": str(message_id), "text": text, "citations": sources}
-        return [*(("citation", s) for s in sources), ("done", done)]
+        return [("done", {"message_id": str(message.id), "text": message.content})]
 
     async def _summarize(self, ask: _Ask, reply: AgentReply) -> None:
         """After the visitor has the reply, so it adds no wait."""
-        said = [*ask.said, Turn("user", ask.question), Turn("assistant", reply.text)]
+        said = [
+            *ask.said,
+            Turn("user", ask.question),
+            Turn("assistant", reply.refusal or reply.text),
+        ]
         covers = len(said) - memory.KEEP
         if len(said) <= memory.SUMMARY_AFTER or covers <= ask.summarized:
             return
@@ -478,12 +449,6 @@ class WidgetService:
         return await repository.resumable(
             session, visitor.site.assistant_id, visitor.origin, _hash(resume_key)
         )
-
-    async def _sources(self, session: Any, message_ids: Sequence[UUID]) -> dict[UUID, list[Source]]:
-        found: dict[UUID, list[Source]] = {}
-        for message_id, number, title, at in await repository.citations(session, message_ids):
-            found.setdefault(message_id, []).append(Source(number=number, title=title, page=at))
-        return found
 
     def _bucket(self, kind: str, site: Site, ip: str) -> str:
         return f"{kind}:{site.assistant_id}:{_hash(network_of(ip)).hex()[:32]}"

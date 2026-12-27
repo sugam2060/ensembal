@@ -31,7 +31,7 @@ class AnswerTuning(Input):
     retrieval_top_k: int = Field(default=20, ge=1, le=100)
     rerank_top_n: int = Field(default=5, ge=1, le=20)
     # What the answer is asked to stay under. Providers only take tokens: see below.
-    max_answer_words: int = Field(default=300, ge=50, le=1500)
+    max_answer_words: int = Field(default=300, ge=15, le=1500)
 
     @model_validator(mode="after")
     def rerank_within_retrieved(self) -> Self:

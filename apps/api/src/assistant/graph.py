@@ -1,9 +1,10 @@
-"""The agent as a LangGraph graph.
+"""The agent as a LangGraph graph: a ReAct loop with search as a tool.
 
-    history? -> rewrite -> search (always) -> model -> tools -> model ...
+    model -> tools -> model ... -> end
+           -> search (the guard) -> model
 
-The graph runs the first search itself, so an answer can never skip the documents.
-The model may then search twice more, refuse with a tool, or answer.
+The model decides when to search. One thing is not left to it: it may not settle a
+question without having looked, unless it was only a greeting, thanks or goodbye.
 """
 
 import re
@@ -21,35 +22,47 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from assistant import prompts
-from assistant.schemas import Citation, Turn
+from assistant.schemas import Turn
 from retrieval.service import Passage
 
 MAX_SEARCHES = 3
 MAX_MODEL_CALLS = MAX_SEARCHES + 1
-# Every way a model writes a citation: [1], [1, 2], [2-4], [source 3], 【4】.
+# Every way a model writes a reference mark: [1], [1, 2], [2-4], [source 3], 【4】.
 _ONE = r"[\[【]\s*(?:(?:source|passage)\s*)?\d+(?:\s*[,\-–—]\s*\d+)*\s*[\]】]"
 CITATION = re.compile(rf"\s?(?:{_ONE})+", re.IGNORECASE)  # a run of them, as one
-CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.DOTALL)  # `items[0]` is not a citation
-MAX_REASON = 300
+CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.DOTALL)  # `items[0]` is not a mark
+MAX_REPLY = 600  # of what is said when it cannot answer
 MAX_QUERY = 2000
 
-NO_DOCUMENTS = "there are no documents to answer from"
-GAVE_UP = "no answer was found in the documents"
+FALLBACK = "Sorry, I can't help with that one. The team can answer it by email."
+
+_PHRASE = (
+    r"(?:hi+|hello|hey+|hiya|yo|good (?:morning|afternoon|evening|day)|how are you(?: doing)?"
+    r"|nice to meet you|thanks(?: (?:a lot|so much|very much))?"
+    r"|thank you(?: (?:so much|very much))?|ok|okay|great|cool|perfect|(?:good ?)?bye"
+    r"|see (?:you|ya)|cheers)"
+)
+SMALL_TALK = re.compile(rf"(?:{_PHRASE}(?: there)?\b[\s,.!?]*)+")
+MAX_SMALL_TALK = 80
 
 Search = Callable[[str], Awaitable[list[Passage]]]
-Call = Callable[[Sequence[BaseMessage]], Awaitable[AIMessage]]
+# The second argument says whether this reply may be shown while it is being written.
+Answer = Callable[[Sequence[BaseMessage], bool], Awaitable[AIMessage]]
 
 
 class search_documents(BaseModel):
-    """Search the business's documents again, with different words."""
+    """Look up what the business has written. Use it before answering any question of fact."""
 
     query: str = Field(description="What to look for")
 
 
 class cannot_answer(BaseModel):
-    """Say that the documents do not answer the question."""
+    """Use when what you looked up does not hold the answer."""
 
-    reason: str = Field(description="What is missing, in one sentence")
+    reply: str = Field(
+        description="What to say to the visitor, in your own voice and following the business's "
+        "instructions, without mentioning documents or searching"
+    )
 
 
 TOOLS = (search_documents, cannot_answer)
@@ -58,135 +71,133 @@ TOOLS = (search_documents, cannot_answer)
 class State(TypedDict, total=False):
     question: str
     history: Sequence[Turn]
-    query: str
-    passages: list[Passage]  # its position plus one is its citation number
+    query: str  # what was searched for first
+    passages: list[Passage]
     searches: int
     messages: list[BaseMessage]
     calls: int
     text: str
-    refusal: str | None
+    refusal: str | None  # what to say when it cannot answer
+    look: bool  # it settled without looking: search, then ask again
 
 
-def _number(known: list[Passage], found: list[Passage]) -> list[tuple[int, Passage]]:
-    """Give new passages the next numbers; one seen before keeps its own."""
-    numbered = []
-    for passage in found:
-        ids = [p.chunk_id for p in known]
-        if passage.chunk_id not in ids:
-            known.append(passage)
-            ids.append(passage.chunk_id)
-        numbered.append((ids.index(passage.chunk_id) + 1, passage))
-    return numbered
+def is_small_talk(text: str) -> bool:
+    said = text.strip().lower()
+    return len(said) <= MAX_SMALL_TALK and SMALL_TALK.fullmatch(said) is not None
 
 
-def _numbers(run: str, last: int) -> list[int]:
-    """The passages a run of citations names, ranges filled in, unreal ones left out."""
-    named: list[int] = []
-    for low, high in re.findall(r"(\d+)(?:\s*[\-–—]\s*(\d+))?", run):
-        first, end = int(low), int(high or low)
-        named.extend(range(max(first, 1), min(end, last) + 1))
-    return list(dict.fromkeys(named))
-
-
-def cite(text: str, passages: Sequence[Passage]) -> tuple[str, list[Citation]]:
-    """Drop every citation of something that was not retrieved."""
-    used: dict[int, Passage] = {}
-
-    def checked(match: re.Match[str]) -> str:
-        real = _numbers(match[0], len(passages))
-        used.update((n, passages[n - 1]) for n in real)
-        if not real:
-            return ""
-        space = " " if match[0][0].isspace() else ""
-        return space + "".join(f"[{n}]" for n in real)
-
+def strip_marks(text: str) -> str:
+    """Remove reference marks such as [1]. The model is told to write none."""
     parts = CODE.split(text)  # the odd ones are code
-    cleaned = "".join(p if i % 2 else CITATION.sub(checked, p) for i, p in enumerate(parts))
-    return cleaned.strip(), [Citation(n, used[n]) for n in sorted(used)]
+    return "".join(p if i % 2 else CITATION.sub("", p) for i, p in enumerate(parts)).strip()
+
+
+def _collect(known: list[Passage], found: list[Passage]) -> None:
+    seen = {p.chunk_id for p in known}
+    known.extend(p for p in found if p.chunk_id not in seen)
+
+
+def _refusal(said: str) -> str:
+    # The model's words, possibly steered by a document: no marks, and not long.
+    return strip_marks(said)[:MAX_REPLY] or FALLBACK
 
 
 def build(
     *,
     search: Search,
-    rewrite: Call,
-    answer: Call,
+    answer: Answer,
     instructions: str,
     words: int,
     summary: str = "",
 ) -> Any:
-    async def rewrite_node(state: State) -> State:
-        if not state.get("history") and not summary:
-            return {"query": state["question"]}
-        reply = await rewrite(
-            [
-                SystemMessage(prompts.REWRITE),
-                HumanMessage(prompts.conversation(state["history"], state["question"], summary)),
-            ]
-        )
-        # Cut: it is embedded and billed once for every passage reranked.
-        return {"query": reply.text.strip()[:MAX_QUERY] or state["question"]}
+    system = SystemMessage(prompts.system(instructions, words))
 
-    async def first_search(state: State) -> State:
-        known: list[Passage] = []
-        found = _number(known, await search(state["query"]))
-        if not found:
-            return {"searches": 1, "passages": [], "refusal": NO_DOCUMENTS}
-        messages: list[BaseMessage] = [
-            SystemMessage(prompts.system(instructions, words)),
-            HumanMessage(
-                prompts.question(found, state["query"], state.get("history", []), summary)
-            ),
-        ]
-        return {"searches": 1, "passages": known, "messages": messages, "calls": 0}
+    def asked(state: State, found: list[Passage] | None = None) -> list[BaseMessage]:
+        text = prompts.question(state["question"], state["history"], summary, found)
+        return [system, HumanMessage(text)]
+
+    def may_settle(state: State) -> bool:
+        """It has looked, or there was nothing to look up."""
+        return state.get("searches", 0) > 0 or is_small_talk(state["question"])
 
     async def model(state: State) -> State:
-        reply = await answer(state["messages"])
-        update: State = {"messages": [*state["messages"], reply], "calls": state["calls"] + 1}
-        for call in reply.tool_calls:
-            if call["name"] == "cannot_answer":
-                # The model's words, possibly steered by a document: no citations, not long.
-                reason, _ = cite(str(call["args"].get("reason") or ""), [])
-                update["refusal"] = reason[:MAX_REASON] or GAVE_UP
+        messages = state.get("messages") or asked(state)
+        reply = await answer(messages, may_settle(state))
+        calls = state.get("calls", 0) + 1
+        update: State = {"messages": [*messages, reply], "calls": calls, "look": False}
+        searching = any(c["name"] == "search_documents" for c in reply.tool_calls)
+        if not may_settle(state):
+            if not searching:
+                update["look"] = True
                 return update
+        else:
+            for call in reply.tool_calls:
+                if call["name"] == "cannot_answer":
+                    update["refusal"] = _refusal(str(call["args"].get("reply") or ""))
+                    return update
         if not reply.tool_calls:
-            update["text"] = reply.text.strip()
-            if not update["text"]:
-                update["refusal"] = GAVE_UP
-        elif update["calls"] >= MAX_MODEL_CALLS:
-            update["refusal"] = GAVE_UP
+            text = strip_marks(reply.text)
+            nothing_found = state.get("searches", 0) > 0 and not state.get("passages")
+            if nothing_found or not text:
+                update["refusal"] = _refusal(text)
+            else:
+                update["text"] = text
+        elif calls >= MAX_MODEL_CALLS:
+            update["refusal"] = FALLBACK
         return update
+
+    async def forced_search(state: State) -> State:
+        """The guard. What the model said without looking is dropped."""
+        query = state["question"][:MAX_QUERY]
+        known: list[Passage] = []
+        found = await search(query)
+        _collect(known, found)
+        return {
+            "messages": asked(state, found),
+            "passages": known,
+            "searches": 1,
+            "query": query,
+        }
 
     async def tools(state: State) -> State:
         reply = state["messages"][-1]
         assert isinstance(reply, AIMessage)
-        known, searches = list(state["passages"]), state["searches"]
+        known, searches = list(state.get("passages", [])), state.get("searches", 0)
+        first = state.get("query")
         results: list[BaseMessage] = []
         for call in reply.tool_calls:  # each one must be answered
-            query = str(call["args"].get("query") or "").strip()
+            query = str(call["args"].get("query") or "").strip()[:MAX_QUERY]
             if call["name"] != "search_documents" or not query:
-                content = "That is not something you can do."
+                content = "That is not something you can do now."
             elif searches >= MAX_SEARCHES:
                 content = "No searches are left. Answer from what you have, or call cannot_answer."
             else:
                 searches += 1
-                content = prompts.passages(_number(known, await search(query[:MAX_QUERY])))
+                first = first or query
+                found = await search(query)
+                _collect(known, found)
+                content = prompts.passages(found)
             results.append(ToolMessage(content, tool_call_id=call["id"]))
-        return {
+        update: State = {
             "messages": [*state["messages"], *results],
             "passages": known,
             "searches": searches,
         }
+        if first:
+            update["query"] = first
+        return update
+
+    def after_model(state: State) -> str:
+        if state.get("refusal") or state.get("text"):
+            return END
+        return "search" if state.get("look") else "tools"
 
     graph = StateGraph(State)
-    graph.add_node("rewrite", rewrite_node)
-    graph.add_node("search", first_search)
     graph.add_node("model", model)
+    graph.add_node("search", forced_search)
     graph.add_node("tools", tools)
-    graph.add_edge(START, "rewrite")
-    graph.add_edge("rewrite", "search")
-    graph.add_conditional_edges("search", lambda s: END if s.get("refusal") else "model")
-    graph.add_conditional_edges(
-        "model", lambda s: END if s.get("refusal") or s.get("text") else "tools"
-    )
+    graph.add_edge(START, "model")
+    graph.add_conditional_edges("model", after_model)
+    graph.add_edge("search", "model")
     graph.add_edge("tools", "model")
     return graph.compile()

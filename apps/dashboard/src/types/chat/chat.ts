@@ -16,8 +16,7 @@ export const chatSchema = z.object({
     .max(10),
 });
 
-const citationSchema = z.object({
-  number: z.number(),
+const passageSchema = z.object({
   chunk_id: z.uuid(),
   title: z.string(),
   page: z.number().nullable(),
@@ -27,7 +26,7 @@ const citationSchema = z.object({
 export const chatReplySchema = z.object({
   text: z.string(),
   refusal: z.string().nullable(),
-  citations: z.array(citationSchema),
+  passages: z.array(passageSchema),
   searches: z.number(),
   cost_nanos: z.number(),
   credit_nanos: z.number(),

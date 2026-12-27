@@ -8,9 +8,9 @@ const BULLET = /^\s*[-*•]\s+(.*)$/;
 const NUMBERED = /^\s*(\d{1,3})[.)]\s+(.*)$/;
 const HEADING = /^\s*#{1,6}\s+(.*)$/;
 
-// In order: code, link, citation, bold, italic, bare address.
+// In order: code, link, bold, italic, bare address.
 const INLINE =
-  /`([^`\n]+)`|(?<!!)\[([^[\]\n]{1,300})\]\(([^()\s]{1,2000})\)|\[(\d{1,3})\]|\*\*([^\n]{1,500}?)\*\*|\*(?!\s)([^*\n]{1,500}?)(?<!\s)\*(?!\w)|\b(https:\/\/[^\s<>()[\]]*[^\s<>()[\].,;:!?'"])/g;
+  /`([^`\n]+)`|(?<!!)\[([^[\]\n]{1,300})\]\(([^()\s]{1,2000})\)|\*\*([^\n]{1,500}?)\*\*|\*(?!\s)([^*\n]{1,500}?)(?<!\s)\*(?!\w)|\b(https:\/\/[^\s<>()[\]]*[^\s<>()[\].,;:!?'"])/g;
 
 export function markdown(text: string): DocumentFragment {
   const out = document.createDocumentFragment();
@@ -59,11 +59,10 @@ function inline(text: string): (Node | string)[] {
   const parts: (Node | string)[] = [];
   let at = 0;
   for (const match of text.matchAll(INLINE)) {
-    const [whole, code, label, address, cited, bold, italic, bare] = match;
+    const [whole, code, label, address, bold, italic, bare] = match;
     let node: Node | undefined;
     if (code !== undefined) node = element("code", code);
     else if (label !== undefined && address !== undefined) node = link(address, label);
-    else if (cited !== undefined) node = citation(cited);
     else if (bold !== undefined) node = element("strong", ...inline(bold));
     else if (italic !== undefined) node = element("em", ...inline(italic));
     else if (bare !== undefined) node = link(bare, bare);
@@ -83,12 +82,6 @@ function link(address: string, label: string): HTMLAnchorElement | undefined {
   a.target = "_blank";
   a.rel = "noopener noreferrer nofollow";
   return a;
-}
-
-function citation(number: string): HTMLElement {
-  const mark = element("sup", number);
-  mark.className = "cite";
-  return mark;
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(

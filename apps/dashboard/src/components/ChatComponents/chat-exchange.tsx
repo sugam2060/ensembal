@@ -14,27 +14,37 @@ export function ChatExchange({ exchange }: { exchange: Exchange }) {
             {reply.text}
           </p>
         ) : (
-          <p className="text-sm">
-            <span className="font-medium">It could not answer.</span>{" "}
-            {reply.refusal}
-          </p>
+          <>
+            <p className="text-xs font-medium text-muted-foreground">
+              It could not answer. It said:
+            </p>
+            <p className="text-sm whitespace-pre-wrap wrap-anywhere">
+              {reply.refusal}
+            </p>
+          </>
         )}
-        {reply.citations.length > 0 && (
-          <ul className="mt-3 space-y-1">
-            {reply.citations.map((citation) => (
-              <li key={citation.number}>
-                <details className="text-xs text-muted-foreground">
-                  <summary className="cursor-pointer wrap-anywhere">
-                    [{citation.number}] {citation.title}
-                    {citation.page !== null && `, page ${citation.page}`}
-                  </summary>
-                  <p className="mt-1 border-l pl-3 whitespace-pre-wrap wrap-anywhere">
-                    {citation.content}
-                  </p>
-                </details>
-              </li>
-            ))}
-          </ul>
+        {reply.passages.length > 0 && (
+          // For the business only: visitors are never told where an answer came from.
+          <div className="mt-3 space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">
+              Passages used (visitors don’t see these)
+            </p>
+            <ul className="space-y-1">
+              {reply.passages.map((passage) => (
+                <li key={passage.chunk_id}>
+                  <details className="text-xs text-muted-foreground">
+                    <summary className="cursor-pointer wrap-anywhere">
+                      {passage.title}
+                      {passage.page !== null && `, page ${passage.page}`}
+                    </summary>
+                    <p className="mt-1 border-l pl-3 whitespace-pre-wrap wrap-anywhere">
+                      {passage.content}
+                    </p>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <p className="mt-3 text-xs text-muted-foreground">
           Searched {reply.searches} {reply.searches === 1 ? "time" : "times"} ·

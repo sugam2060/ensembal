@@ -46,7 +46,7 @@ const count = (min: number, max: number) =>
 const answerShape = {
   retrieval_top_k: count(1, 100),
   rerank_top_n: count(1, 20),
-  max_answer_words: count(50, 1500),
+  max_answer_words: count(15, 1500),
 };
 
 const withinRetrieved = (tuning: { retrieval_top_k: number; rerank_top_n: number }) =>

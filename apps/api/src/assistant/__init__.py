@@ -1,1 +1,1 @@
-"""The support agent: searches the documents, then answers with citations or refuses."""
+"""The support agent: looks things up in the documents, then answers or says it cannot."""

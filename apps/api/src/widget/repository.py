@@ -8,11 +8,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from database.schema import (
     AllowedOrigin,
-    Chunk,
     Conversation,
-    Document,
     Message,
-    MessageCitation,
     PublishableKey,
     Ticket,
     WidgetSession,
@@ -152,19 +149,6 @@ async def messages(session: AsyncSession, conversation_id: UUID) -> Sequence[Mes
         select(Message)
         .where(col(Message.conversation_id) == conversation_id, col(Message.status) != "error")
         .order_by(col(Message.created_at))
-    )
-    return (await session.exec(query)).all()
-
-
-async def citations(
-    session: AsyncSession, message_ids: Sequence[UUID]
-) -> Sequence[tuple[UUID, int, str, int | None]]:
-    query = (
-        select(MessageCitation.message_id, MessageCitation.number, Document.title, Chunk.page)
-        .join(Document, col(Document.id) == col(MessageCitation.document_id))
-        .outerjoin(Chunk, col(Chunk.id) == col(MessageCitation.chunk_id))
-        .where(col(MessageCitation.message_id).in_(message_ids))
-        .order_by(col(MessageCitation.number))
     )
     return (await session.exec(query)).all()
 

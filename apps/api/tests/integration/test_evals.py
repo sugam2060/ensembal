@@ -69,7 +69,7 @@ class Model:
         last = str(messages[-1].content)
         if str(messages[0].content).startswith("You are a support assistant"):
             if "weather" in last:
-                return message("", ("cannot_answer", {"reason": "not covered"}))
+                return message("", ("cannot_answer", {"reply": "I can only help with orders."}))
             return message("Refunds take a week [1].")
         shape = json.loads(last.rsplit("nothing else:\n", 1)[1])["title"]
         self.judged.append(shape)
@@ -286,7 +286,7 @@ async def test_running_out_of_credit_stops_and_resuming_pays_only_for_the_rest(
     done = await call(world, "GET", f"/runs/{started['id']}")
     assert done["status"] == "completed" and done["done"] == 2
     answers = [p for p, _ in await holds(world.tenant_id) if p == "answer"]
-    assert len(answers) == 2
+    assert len(answers) == 4  # for each question, one call to search and one to answer
 
 
 async def test_a_run_that_cannot_be_afforded_does_not_start(world: World, model: Model) -> None:

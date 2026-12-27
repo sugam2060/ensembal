@@ -460,10 +460,7 @@ class RunService:
         refused = reply.refusal is not None
         result.answer = reply.refusal if refused else reply.text
         result.refusal_correct = refused == (case.expected == "cannot_answer")
-        scores: dict[str, float] = {
-            "searches": reply.searches,
-            "citations": len(reply.citations),
-        }
+        scores: dict[str, float] = {"searches": reply.searches}
         if quotes:
             texts = [p.content for p in reply.passages]
             result.recall_at_k, _ = recall_and_rank(quotes, texts)
