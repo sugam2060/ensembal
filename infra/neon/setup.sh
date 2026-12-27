@@ -114,9 +114,9 @@ echo "4/4 row-level security: no login may show t"
 run_psql -c "select rolname, rolbypassrls from pg_roles where rolname in ('app','dashboard','worker') order by 1"
 
 # What to paste into Render. Written afresh each run, so they follow this script.
-grep -v '^RENDER_' "$env_file" >"$env_file.new" || true
-cat "$env_file.new" >"$env_file" # keeps the file's permissions
-rm "$env_file.new"
+# Held in memory: a temporary file would be another copy of the passwords to protect.
+kept="$(grep -v '^RENDER_' "$env_file" || true)"
+printf '%s\n' "$kept" >"$env_file"
 render() { save "$1" "$2"; }
 render RENDER_API_DATABASE_URL "$(async_url "$(login_url app "$APP_DB_PASSWORD")")"
 render RENDER_API_WORKER_DATABASE_URL "$(async_url "$(login_url worker "$WORKER_DB_PASSWORD")")"

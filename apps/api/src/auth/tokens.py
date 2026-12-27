@@ -12,7 +12,9 @@ from core.config import get_settings
 def get_jwks_client() -> jwt.PyJWKClient:
     # Only the key set is cached (5 minutes). cache_keys=True would cache single keys
     # with no expiry, so a key removed from the JWKS would stay trusted.
-    return jwt.PyJWKClient(get_settings().auth_jwks_url)
+    # Named, because hosts' front doors (Render's) refuse Python's default name with a 403.
+    settings = get_settings()
+    return jwt.PyJWKClient(settings.auth_jwks_url, headers={"User-Agent": settings.app_name})
 
 
 def decode_token(token: str) -> dict[str, Any]:
