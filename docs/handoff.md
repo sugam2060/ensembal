@@ -6,7 +6,7 @@ Read this first. Sections 1–7 are the spec; this section is the progress again
 
 ### Next step
 
-0. **Deploy** by following [deploy.md](deploy.md). The code is ready; nothing has run on Render or Neon yet.
+0. **Deploy** by following [deploy.md](deploy.md). The code is on GitHub and the Neon database is set up; nothing has run on Render yet.
 1. **Stage D of publishing and the widget:** browser tests with the host page on another origin (blocked website, hostile styles, keyboard only, screen reader), then a last review. Until then the Phase 3 check is not met.
 2. **Try it with real models:** publish an assistant and chat on a website. Nothing in the widget path has run against a real model.
 3. **Finish Phase 1:** the "everything in the prompt" baseline, an eval report on a real company's documents, and 50 hand labels to check the judge.
@@ -17,7 +17,7 @@ Ask me for the monthly model budget before making any live call yourself. No bud
 
 | Phase | State |
 |---|---|
-| 0: Skeleton | Built. CI is written but has never run: there is no GitHub remote. |
+| 0: Skeleton | Built. CI has not passed yet: GitHub did not start its jobs (account billing lock). |
 | 1: One good assistant | Ingestion, retrieval, the support agent and evals are built. The baseline, the report on real documents and the hand labels are not done. |
 | 2: Tenants and credits | Built, with tests for forced RLS and 50 parallel holds. |
 | 3: Widget | Built. The end-to-end browser tests and the accessibility check are not done. |
@@ -39,7 +39,7 @@ Ask me for the monthly model budget before making any live call yourself. No bud
 
 ### Where the code is
 
-Branch `feat/auth-permissions`, latest feature commit `d46ceda`. Nothing is pushed.
+Branch `feat/auth-permissions`, latest feature commit `d46ceda`. `main` is pushed to GitHub (`sugam2060/ensembal`, public).
 
 At that commit: 659 API tests and 26 widget tests passed, with ruff, mypy and the dashboard and widget type checks.
 

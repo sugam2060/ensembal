@@ -48,16 +48,16 @@ docker run --rm -v "${PWD}/infra:/infra" -e APP_DB_PASSWORD -e DASHBOARD_DB_PASS
 ```
 
 The tables (again after every new migration, before deploying the code that needs it). Here
-the URL starts `postgresql+asyncpg://`, ends `?ssl=require`, and has no `channel_binding`:
+the URL starts `postgresql+asyncpg://`, ends `?ssl=verify-full`, and has no `channel_binding`:
 
 ```powershell
-cd apps/api; $env:MIGRATION_DATABASE_URL = "postgresql+asyncpg://neondb_owner:<password>@<host>/neondb?ssl=require"; uv run alembic upgrade head
+cd apps/api; $env:PGSSLROOTCERT = uv run python -c "import certifi; print(certifi.where())"; $env:MIGRATION_DATABASE_URL = "postgresql+asyncpg://neondb_owner:<password>@<host>/neondb?ssl=verify-full"; uv run alembic upgrade head
 ```
 
 The login tables (again after a Better Auth upgrade):
 
 ```powershell
-docker compose build dashboard; docker run --rm -e "DATABASE_URL=postgresql://dashboard:<dashboard password>@<host>/neondb?sslmode=require" -e BETTER_AUTH_SECRET="<the secret Render will use>" support-platform-dashboard node node_modules/auth/dist/index.mjs migrate --config src/lib/auth.ts --yes
+docker compose build dashboard; docker run --rm -e "DATABASE_URL=postgresql://dashboard:<dashboard password>@<host>/neondb?sslmode=verify-full" -e BETTER_AUTH_SECRET="<the secret Render will use>" support-platform-dashboard node node_modules/auth/dist/index.mjs migrate --config src/lib/auth.ts --yes
 ```
 
 Check that no application login can bypass row-level security. All three must show `f` and `f`:
@@ -83,7 +83,8 @@ Environment:
 | Name | Value |
 |---|---|
 | `PORT` | `8000` |
-| `DATABASE_URL` | `postgresql+asyncpg://app:<password>@<host>/neondb?ssl=require` |
+| `PGSSLROOTCERT` | `/etc/ssl/certs/ca-certificates.crt`, to check Neon's certificate |
+| `DATABASE_URL` | `postgresql+asyncpg://app:<password>@<host>/neondb?ssl=verify-full` |
 | `WORKER_DATABASE_URL` | the same with `worker` and its password |
 | `RUN_WORKER_IN_API` | `true` |
 | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | `3`, `5` |
@@ -115,7 +116,7 @@ Render: **New → Web Service**, the same repository, **Docker**, **Free**.
 | Name | Value |
 |---|---|
 | `PORT` | `3000` |
-| `DATABASE_URL` | `postgresql://dashboard:<password>@<host>/neondb?sslmode=require` |
+| `DATABASE_URL` | `postgresql://dashboard:<password>@<host>/neondb?sslmode=verify-full` |
 | `BETTER_AUTH_URL` | `https://app.<domain>` |
 | `BETTER_AUTH_SECRET` | 32 or more random characters, the same as in step 1 |
 | `API_URL` | `https://widget.<domain>` |

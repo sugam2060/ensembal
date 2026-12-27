@@ -62,15 +62,32 @@ done
 owner="${values[NEON_OWNER_URL]//[[:space:]\"\']/}"
 owner="${owner/-pooler./.}"
 base="${owner%%\?*}"
-ssl=require
-if [[ $owner =~ sslmode=([a-z-]+) ]]; then ssl="${BASH_REMATCH[1]}"; fi
-psql_url="$base?sslmode=$ssl"
-login_url() { sed -E "s#//[^@]+@#//$1:$2@#" <<<"$base"; }
+# Checks the server's certificate and name, not only that the line is encrypted. Only a
+# throwaway local database, which has no certificate, says sslmode=disable.
+ssl=verify-full
+if [[ $owner =~ sslmode=disable ]]; then ssl=disable; fi
+if [[ ! $base =~ ^postgres(ql)?://([^:@/]+):([^@]*)@([^:/]+)(:([0-9]+))?/(.+)$ ]]; then
+    echo "The connection string needs a user, password, host and database." >&2
+    exit 1
+fi
+# psql reads these from the environment, so the password is on no command line.
+export PGUSER="${BASH_REMATCH[2]}" PGPASSWORD="${BASH_REMATCH[3]}" PGHOST="${BASH_REMATCH[4]}"
+export PGPORT="${BASH_REMATCH[6]:-5432}" PGDATABASE="${BASH_REMATCH[7]}" PGSSLMODE="$ssl"
+login_url() { echo "postgresql://$1:$2@${base#*@}"; }
 async_url() { echo "postgresql+asyncpg:${1#postgresql:}?ssl=$ssl"; }
 
+# The trusted certificates Python ships with. The psql image has none of its own.
+ca="$(cd apps/api && uv run python -c 'import certifi; print(certifi.where())')"
+ca="${ca%$'\r'}"
+ca_mount=()
+if [[ $ssl == verify-full ]]; then
+    ca_mount=(-v "$ca:/ca.crt:ro" -e PGSSLROOTCERT=/ca.crt)
+fi
+
 run_psql() {
-    docker run --rm -v "$infra:/infra" -e APP_DB_PASSWORD -e DASHBOARD_DB_PASSWORD \
-        -e WORKER_DB_PASSWORD pgvector/pgvector:pg17 psql "$psql_url" -v ON_ERROR_STOP=1 "$@"
+    docker run --rm -v "$infra:/infra" ${ca_mount[@]+"${ca_mount[@]}"} -e APP_DB_PASSWORD -e DASHBOARD_DB_PASSWORD \
+        -e WORKER_DB_PASSWORD -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE \
+        -e PGSSLMODE pgvector/pgvector:pg17 psql -v ON_ERROR_STOP=1 "$@"
 }
 
 echo "1/4 logins"
@@ -84,7 +101,7 @@ elif [[ $exists != 3 ]]; then
 fi
 
 echo "2/4 tables"
-(cd apps/api && MIGRATION_DATABASE_URL="$(async_url "$base")" uv run alembic upgrade head)
+(cd apps/api && PGSSLROOTCERT="$ca" MIGRATION_DATABASE_URL="$(async_url "$base")" uv run alembic upgrade head)
 
 echo "3/4 login tables"
 docker compose -f compose.yaml build dashboard
@@ -96,8 +113,11 @@ DATABASE_URL="$dashboard_url" docker run --rm -e DATABASE_URL -e BETTER_AUTH_SEC
 echo "4/4 row-level security: no login may show t"
 run_psql -c "select rolname, rolbypassrls from pg_roles where rolname in ('app','dashboard','worker') order by 1"
 
-# What to paste into Render.
-render() { [[ -n ${values[$1]:-} ]] || save "$1" "$2"; }
+# What to paste into Render. Written afresh each run, so they follow this script.
+grep -v '^RENDER_' "$env_file" >"$env_file.new" || true
+cat "$env_file.new" >"$env_file" # keeps the file's permissions
+rm "$env_file.new"
+render() { save "$1" "$2"; }
 render RENDER_API_DATABASE_URL "$(async_url "$(login_url app "$APP_DB_PASSWORD")")"
 render RENDER_API_WORKER_DATABASE_URL "$(async_url "$(login_url worker "$WORKER_DB_PASSWORD")")"
 render RENDER_DASHBOARD_DATABASE_URL "$dashboard_url"
