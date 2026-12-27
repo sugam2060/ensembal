@@ -11,6 +11,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from database.schema import (
     Assistant,
     AssistantVersion,
+    EvalAdvice,
     EvalCase,
     EvalCaseSource,
     EvalRerun,
@@ -177,3 +178,11 @@ async def active_rerun(session: AsyncSession, assistant_id: UUID, suite: str) ->
     query = _pending().join(EvalRun, col(EvalRun.id) == col(EvalRerun.run_id))
     query = query.where(col(EvalRun.assistant_id) == assistant_id, col(EvalRun.suite) == suite)
     return (await session.exec(query.limit(1))).first() is not None
+
+
+async def analysing(session: AsyncSession, run_ids: Sequence[UUID]) -> set[UUID]:
+    """Which of these runs have their failures being analysed."""
+    query = select(EvalAdvice.run_id).where(
+        col(EvalAdvice.run_id).in_(run_ids), col(EvalAdvice.status).in_(("queued", "running"))
+    )
+    return set((await session.exec(query)).all())

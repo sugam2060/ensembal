@@ -14,6 +14,7 @@ from core.errors import ConflictError
 from evals.estimate import generation_estimate
 from evals.schemas import (
     MAX_CASES,
+    AdviceInfo,
     Agreement,
     CaseInfo,
     Generated,
@@ -24,12 +25,14 @@ from evals.schemas import (
     Suite,
 )
 from evaluations.dependencies import (
+    AdviceServiceDep,
     CaseServiceDep,
     GeneratorServiceDep,
     RerunServiceDep,
     RunServiceDep,
 )
 from evaluations.schemas import (
+    ApplyRequest,
     Approved,
     ApproveRequest,
     CaseList,
@@ -167,8 +170,31 @@ async def start_run(data: RunRequest, access: EditorAccess, service: RunServiceD
 
 
 @router.get("/runs/{run_id}")
-async def get_run(run_id: UUID, access: ViewerAccess, service: RerunServiceDep) -> RunDetail:
-    return await service.detail(access.session, access.assistant_id, run_id)
+async def get_run(
+    run_id: UUID, access: ViewerAccess, service: RerunServiceDep, advice: AdviceServiceDep
+) -> RunDetail:
+    detail = await service.detail(access.session, access.assistant_id, run_id)
+    return await advice.describe(access.session, access.assistant_id, detail)
+
+
+@router.post("/runs/{run_id}/advice", status_code=status.HTTP_201_CREATED)
+async def analyse_run(run_id: UUID, access: EditorAccess, service: AdviceServiceDep) -> AdviceInfo:
+    return await service.request(access.session, access.tenant_id, access.assistant_id, run_id)
+
+
+@router.post("/runs/{run_id}/advice/apply")
+async def apply_advice(
+    run_id: UUID, data: ApplyRequest, access: EditorAccess, service: AdviceServiceDep
+) -> AdviceInfo:
+    """Changes the draft only, then tries the failed cases. Publishing still needs a run."""
+    return await service.apply(
+        access.session,
+        access.tenant_id,
+        access.assistant_id,
+        run_id,
+        data.instructions,
+        data.tuning,
+    )
 
 
 @router.post("/runs/{run_id}/resume")

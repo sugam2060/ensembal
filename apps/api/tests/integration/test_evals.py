@@ -54,6 +54,12 @@ class Model:
         self.judged: list[str] = []
         self.answer_is_right = True
         self.context_is_relevant = True
+        self.advice: dict[str, Any] = {
+            "summary": "It does not say how long.",
+            "cases": [{"number": 1, "explanation": "The answer left out the time."}],
+            "instructions": "Always say how long something takes.",
+        }
+        self.asked_for_advice: list[str] = []
         self.voyage: Voyage
 
     def bind_tools(self, tools: Sequence[Any]) -> "Model":
@@ -67,8 +73,11 @@ class Model:
             return message("Refunds take a week [1].")
         shape = json.loads(last.rsplit("nothing else:\n", 1)[1])["title"]
         self.judged.append(shape)
+        if shape == "Advice":
+            self.asked_for_advice.append(last)
         replies: dict[str, Any] = {
             "Items": {"cases": self.cases},
+            "Advice": self.advice,
             "Improved": {"question": "How long do refunds take?", "reference_answer": "A week."},
             "ContextPrecisionOutput": {"reason": "r", "verdict": 1},
             "ContextRecallOutput": {

@@ -184,3 +184,27 @@ class EvalRerun(SQLModel, table=True):
     cost_nanos: int | None = db_default("0", BigInteger)
     created_at: datetime | None = now_on_insert()
     finished_at: datetime | None = timestamp()
+
+
+class EvalAdvice(SQLModel, table=True):
+    """The latest analysis of a run's failed cases. A suggestion: nothing reads it to decide."""
+
+    __tablename__ = "eval_advice"
+    __table_args__ = (
+        parent_fk("run_id", "eval_runs"),
+        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status"),
+        CheckConstraint("cost_nanos >= 0", name="cost"),
+        Index(None, "tenant_id", "run_id"),
+    )
+
+    tenant_id: UUID
+    run_id: UUID = Field(primary_key=True)
+    status: str | None = db_default("'queued'", Text)
+    error: str | None = text_field(default=None)
+    content: dict[str, Any] | None = Field(default=None, sa_type=JSONB)
+    # the draft's settings it was written against: it is not applied over others
+    base: dict[str, Any] | None = Field(default=None, sa_type=JSONB)
+    cost_nanos: int | None = db_default("0", BigInteger)
+    created_at: datetime | None = now_on_insert()
+    finished_at: datetime | None = timestamp()
+    applied_at: datetime | None = timestamp()

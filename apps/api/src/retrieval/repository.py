@@ -175,3 +175,8 @@ async def documents_of(session: AsyncSession, chunk_ids: Sequence[UUID]) -> dict
         .where(col(Chunk.id).in_(chunk_ids))
     )
     return {chunk: document for chunk, document in (await session.exec(query)).all()}
+
+
+async def texts_of(session: AsyncSession, chunk_ids: Sequence[UUID]) -> dict[UUID, str]:
+    query = select(col(Chunk.id), col(Chunk.content)).where(col(Chunk.id).in_(chunk_ids))
+    return dict((await session.exec(query)).all())

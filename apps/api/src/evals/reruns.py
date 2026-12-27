@@ -145,23 +145,71 @@ class RerunService:
         if kind is None or draft is None:
             raise ConflictError("only a failed or unrun case can be run again")
 
-        require_search_keys()
-        await check_chat_key(session, run.judge_model)
         # A counting one uses the run's own settings, which are the draft's here.
         config = {key: draft.config[key] for key in SETTINGS}
+        await self._require(session, assistant_id, run, 1, config)
+        reply = info(await self._queue(session, tenant_id, run_id, case_id, kind, config))
+        await session.commit()
+        return reply
+
+    async def try_again(
+        self, session: AsyncSession, tenant_id: UUID, assistant_id: UUID, run: EvalRun
+    ) -> None:
+        """A trial of every failed case, with the draft as this transaction leaves it."""
+        assert run.id is not None
+        cases = {
+            c.id for c in await repository.cases_of(session, assistant_id, run.suite or "agent")
+        }
+        failed = [
+            r.case_id
+            for r in await repository.results_of(session, run.id)
+            if not r.passed and r.case_id in cases
+        ]
+        draft = await draft_now(session, assistant_id)
+        if draft is None or not failed:
+            raise ConflictError("there is no failed case to try again")
+        await self._require(session, assistant_id, run, len(failed), draft.config)
+        # Always trials, even if nothing was changed: a failed case never counts again.
+        for case_id in failed:
+            await self._queue(session, tenant_id, run.id, case_id, "trial", draft.config)
+
+    async def estimate(
+        self,
+        session: AsyncSession,
+        suite: str,
+        cases: int,
+        config: dict[str, Any],
+        judge_model: str,
+    ) -> int:
+        tuning = Tuning.model_validate(config["tuning"])
+        return await self.runs.estimate(session, suite, cases, config["model"], judge_model, tuning)
+
+    async def _require(
+        self,
+        session: AsyncSession,
+        assistant_id: UUID,
+        run: EvalRun,
+        cases: int,
+        config: dict[str, Any],
+    ) -> None:
+        require_search_keys()
+        await check_chat_key(session, run.judge_model)
+        suite = run.suite or "agent"
         if suite == "agent":
             await check_chat_key(session, config["model"])
-        estimate = await self.runs.estimate(
-            session,
-            suite,
-            1,
-            config["model"],
-            run.judge_model,
-            Tuning.model_validate(config["tuning"]),
-        )
+        estimate = await self.estimate(session, suite, cases, config, run.judge_model)
         if await CreditService().available(session, assistant_id) < estimate:
-            raise InsufficientCreditError("not enough credit to run this case")
+            raise InsufficientCreditError("not enough credit to run this again")
 
+    async def _queue(
+        self,
+        session: AsyncSession,
+        tenant_id: UUID,
+        run_id: UUID,
+        case_id: UUID,
+        kind: Rerunnable,
+        config: dict[str, Any],
+    ) -> EvalRerun:
         rerun = await session.get(EvalRerun, (run_id, case_id))
         if rerun is None:
             rerun = EvalRerun(
@@ -173,9 +221,7 @@ class RerunService:
         rerun.created_at = datetime.now(UTC)
         await session.flush()
         await queue_rerun(session, tenant_id, run_id, case_id)
-        reply = info(rerun)
-        await session.commit()
-        return reply
+        return rerun
 
     async def detail(self, session: AsyncSession, assistant_id: UUID, run_id: UUID) -> RunDetail:
         """A run with what can be run again, and what came of doing so."""

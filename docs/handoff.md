@@ -250,7 +250,7 @@ Keep these numbers configurable. LLM results vary between runs, so do not block 
 
 Write a small eval runner of our own instead of starting with a framework. The gate has to be explainable, and the runner is little code.
 
-Built as two suites, retrieval and agent, with our runner and gate and RAGAS for the judged scores ([decision 0016](decisions/0016-evals.md)). Both suites must now pass at 90% to publish ([decision 0017](decisions/0017-publishing.md)). A failed or unrun case can be run again by itself; it counts only if it never ran and nothing changed ([decision 0021](decisions/0021-eval-reruns.md)).
+Built as two suites, retrieval and agent, with our runner and gate and RAGAS for the judged scores ([decision 0016](decisions/0016-evals.md)). Both suites must now pass at 90% to publish ([decision 0017](decisions/0017-publishing.md)). A failed or unrun case can be run again by itself; it counts only if it never ran and nothing changed ([decision 0021](decisions/0021-eval-reruns.md)). A run with failures is analysed and a fix suggested, which a person applies ([decision 0022](decisions/0022-eval-advice.md)).
 
 ### 3.10 Files and privacy
 

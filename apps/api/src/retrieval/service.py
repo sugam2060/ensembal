@@ -162,3 +162,8 @@ def _trace(payer: ledger.Payer, passages: list[Passage]) -> None:
 async def documents_of(session: AsyncSession, chunk_ids: Sequence[UUID]) -> dict[UUID, UUID]:
     """The document each of these chunks belongs to; a chunk since removed is left out."""
     return await repository.documents_of(session, chunk_ids)
+
+
+async def passage_texts(session: AsyncSession, chunk_ids: Sequence[UUID]) -> dict[UUID, str]:
+    """What each of these chunks says; a chunk since removed is left out."""
+    return await repository.texts_of(session, chunk_ids)

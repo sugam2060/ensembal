@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from core.schemas import Input
 from evals.schemas import MAX_CASES, MAX_PER_REQUEST, CaseDraft, CaseInfo, Suite
+from workspaces.schemas import AnswerTuning
 
 
 class CaseRequest(CaseDraft, Input):
@@ -32,6 +33,13 @@ class GenerateRequest(Input):
 class RunRequest(Input):
     suite: Suite
     judge_model: str | None = None
+
+
+class ApplyRequest(Input):
+    """The suggestion as the person left it, which they may have edited."""
+
+    instructions: str = Field(max_length=20000, pattern=r"^[^\x00]*$")
+    tuning: AnswerTuning
 
 
 class LabelRequest(Input):

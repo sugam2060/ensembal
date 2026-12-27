@@ -117,7 +117,7 @@ class CreditReservation(SQLModel, table=True):
         Index("credit_reservations_assistant_idx", "tenant_id", "assistant_id"),
         CheckConstraint(
             "purpose IN ('rewrite', 'answer', 'judge', 'case_generation', 'embedding', "
-            "'caption', 'rerank', 'parse', 'summary')",
+            "'caption', 'rerank', 'parse', 'summary', 'advice')",
             name="purpose",
         ),
         CheckConstraint("status IN ('held', 'settled', 'expired')", name="status"),

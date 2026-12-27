@@ -25,8 +25,9 @@ from catalogue.service import CatalogueService
 from core.config import get_settings
 from core.errors import ConflictError, InsufficientCreditError, NotFoundError
 from database.db_engine import set_tenant
-from database.schema import Assistant, EvalCase, EvalResult, EvalRun
+from database.schema import Assistant, EvalAdvice, EvalCase, EvalResult, EvalRun
 from evals import repository
+from evals.diagnosis import cause, could_not_run
 from evals.estimate import run_estimate
 from evals.gate import Gate, failures, shared_rates
 from evals.metrics import Judge, RagasJudge, recall_and_rank
@@ -380,7 +381,7 @@ class RunService:
             raise
         except Exception as error:
             logger.warning("eval case %s failed: %s", case.id, type(error).__name__)
-            result.judge_reason = "this case could not be run; resume or run again"
+            result.judge_reason = could_not_run(error)
         if result.latency_ms is None:
             result.latency_ms = int((time.monotonic() - started) * 1000)
         result.cost_nanos = (result.cost_nanos or 0) + chat.spent_nanos - judged_before
@@ -511,11 +512,21 @@ class RunService:
             reasons = failures(Gate(**run.thresholds), marks, compared)
             run.gate_passed = not reasons
             run.config = {**run.config, "gate_reasons": reasons}
+            # With the verdict, so that nobody reads a finished run that looks unanalysed.
+            failed = any(not r.passed for r in results)  # none errored, or it stopped above
+            if failed and await session.get(EvalAdvice, (run_id,)) is None:
+                session.add(EvalAdvice(tenant_id=tenant_id, run_id=run_id))
             await session.commit()
 
     # --- reading ---
 
-    def _info(self, run: EvalRun, totals: tuple[int, int, int], rerunning: bool = False) -> RunInfo:
+    def _info(
+        self,
+        run: EvalRun,
+        totals: tuple[int, int, int],
+        rerunning: bool = False,
+        analysing: bool = False,
+    ) -> RunInfo:
         assert run.id is not None and run.created_at is not None
         done, passed, cost = totals
         return RunInfo(
@@ -535,6 +546,7 @@ class RunService:
             estimate_nanos=run.config.get("estimate_nanos", 0),
             created_at=run.created_at,
             rerunning=rerunning,
+            analysing=analysing,
         )
 
     async def runs(self, session: AsyncSession, assistant_id: UUID, suite: Suite) -> list[RunInfo]:
@@ -542,7 +554,10 @@ class RunService:
         ids = [r.id for r in runs if r.id]
         totals = await repository.totals(session, ids)
         busy = await repository.rerunning(session, ids)
-        return [self._info(r, totals.get(r.id, (0, 0, 0)), r.id in busy) for r in runs]
+        thinking = await repository.analysing(session, ids)
+        return [
+            self._info(r, totals.get(r.id, (0, 0, 0)), r.id in busy, r.id in thinking) for r in runs
+        ]
 
     async def run(self, session: AsyncSession, assistant_id: UUID, run_id: UUID) -> RunDetail:
         run = await repository.run_of(session, assistant_id, run_id)
@@ -554,7 +569,8 @@ class RunService:
             await repository.results_of(session, run_id),
             key=lambda r: order.get(str(r.case_id), 0),
         )
-        info = self._info(run, totals.get(run_id, (0, 0, 0)))
+        thinking = await repository.analysing(session, [run_id])
+        info = self._info(run, totals.get(run_id, (0, 0, 0)), analysing=run_id in thinking)
         return RunDetail(
             **info.model_dump(),
             results=[
@@ -573,6 +589,7 @@ class RunService:
                     latency_ms=r.latency_ms,
                     cost_nanos=r.cost_nanos,
                     human_agrees=r.human_agrees,
+                    cause=cause(run.suite or "agent", r),
                 )
                 for r in results
             ],

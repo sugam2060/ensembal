@@ -12,6 +12,7 @@ from database.schema.billing import (
 from database.schema.catalogue import AiModel
 from database.schema.documents import Chunk, Document, DocumentVersion
 from database.schema.evals import (
+    EvalAdvice,
     EvalCase,
     EvalCaseSource,
     EvalRerun,
@@ -53,6 +54,7 @@ __all__ = [
     "Document",
     "DocumentVersion",
     "EmailMessage",
+    "EvalAdvice",
     "EvalCase",
     "EvalCaseSource",
     "EvalRerun",

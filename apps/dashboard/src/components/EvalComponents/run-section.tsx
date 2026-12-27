@@ -54,7 +54,11 @@ export function RunSection({
     queryFn: () => getJson(`${base}/runs?suite=${suite}`, runListSchema),
     refetchInterval: (query) =>
       query.state.data?.some(
-        (r) => r.status === "queued" || r.status === "running" || r.rerunning,
+        (r) =>
+          r.status === "queued" ||
+          r.status === "running" ||
+          r.rerunning ||
+          r.analysing,
       )
         ? 3000
         : false,

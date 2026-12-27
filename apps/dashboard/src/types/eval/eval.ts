@@ -85,6 +85,7 @@ const runShape = {
   estimate_nanos: z.number(),
   created_at: z.string(),
   rerunning: z.boolean(),
+  analysing: z.boolean(),
 };
 
 export const runSchema = z.object(runShape);
@@ -124,6 +125,35 @@ const resultSchema = z.object({
   human_agrees: z.boolean().nullable(),
   rerunnable: rerunnableSchema,
   rerun: rerunSchema.nullable(),
+  cause: z
+    .enum([
+      "did_not_run",
+      "passage_missed",
+      "refused",
+      "answered_instead_of_refusing",
+      "wrong_answer",
+      "unsupported_claims",
+    ])
+    .nullable(),
+  advice: z.string().nullable(),
+});
+
+const tuningSchema = z.record(z.string(), z.number());
+
+export const adviceSchema = z.object({
+  status: z.enum(["queued", "running", "done", "failed"]),
+  error: z.string().nullable(),
+  summary: z.string(),
+  instructions: z.string().nullable(),
+  tuning: tuningSchema,
+  withheld: z.boolean(),
+  current_instructions: z.string(),
+  current_tuning: tuningSchema,
+  stale: z.boolean(),
+  cost_nanos: z.number(),
+  retry_cases: z.number(),
+  retry_nanos: z.number(),
+  applied_at: z.string().nullable(),
 });
 
 const notRunSchema = z.object({
@@ -137,6 +167,7 @@ export const runDetailSchema = z.object({
   ...runShape,
   results: z.array(resultSchema),
   not_run: z.array(notRunSchema),
+  advice: adviceSchema.nullable(),
 });
 export const agreementSchema = z.object({
   labelled: z.number(),
@@ -149,3 +180,4 @@ export type EvalCase = z.infer<typeof caseSchema>;
 export type Run = z.infer<typeof runSchema>;
 export type Result = z.infer<typeof resultSchema>;
 export type NotRun = z.infer<typeof notRunSchema>;
+export type Advice = z.infer<typeof adviceSchema>;

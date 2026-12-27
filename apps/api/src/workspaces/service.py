@@ -13,6 +13,7 @@ from database.schema import Assistant, AssistantVersion, AssistantVersionDocumen
 from workspaces import repository
 from workspaces.repository import all_workspaces, assigned_workspaces, assistant_of, draft_of
 from workspaces.schemas import (
+    AnswerTuning,
     Draft,
     Position,
     Theme,
@@ -61,6 +62,16 @@ async def draft_settings(session: AsyncSession, assistant_id: UUID) -> Draft:
         model=draft.model,
         tuning=Tuning.model_validate(draft.retrieval_settings),
     )
+
+
+async def change_draft(
+    session: AsyncSession, assistant_id: UUID, instructions: str, tuning: AnswerTuning
+) -> None:
+    """For a suggested fix: instructions and answer settings only, and the caller commits."""
+    _, draft = await assistant_and_draft(session, assistant_id, hold=True)
+    draft.instructions = instructions
+    draft.retrieval_settings = draft.retrieval_settings | tuning.model_dump()
+    await session.flush()
 
 
 async def assistant_and_draft(

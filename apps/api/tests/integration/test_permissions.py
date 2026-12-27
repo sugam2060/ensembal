@@ -106,6 +106,13 @@ MATRIX: list[tuple[str, str, object, tuple[int, ...]]] = [
         None,
         (404, 404, 404, 403, 404, 404),
     ),
+    ("POST", W + "/evals/runs/{run_id}/advice", None, (404, 404, 404, 403, 404, 404)),
+    (
+        "POST",
+        W + "/evals/runs/{run_id}/advice/apply",
+        {"instructions": "", "tuning": {}},
+        (404, 404, 404, 403, 404, 404),
+    ),
     ("GET", W + "/documents", None, (200, 200, 200, 200, 404, 404)),
     # No body: an allowed caller gets past the permission check to "no file".
     ("POST", W + "/documents", None, (422, 422, 422, 403, 404, 404)),

@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 
 import { labelResult } from "@/app/actions/eval";
+import { AdvicePanel } from "@/components/EvalComponents/advice";
 import { Rerun } from "@/components/EvalComponents/rerun";
 import { credits, type PanelProps } from "@/components/EvalComponents/types";
 import { ListSkeleton, LoadError } from "@/components/shared/query-state";
@@ -27,6 +28,15 @@ const NAMES: Record<string, string> = {
   citations: "Citations",
 };
 const COUNTS = new Set(["searches", "citations"]);
+// Worked out from the scores, so it is there whether or not the run was analysed.
+const CAUSES: Record<NonNullable<Result["cause"]>, string> = {
+  did_not_run: "It could not be run. Run it again.",
+  passage_missed: "The passage with the answer was not found.",
+  refused: "It refused, although the passages were found.",
+  answered_instead_of_refusing: "It answered a question it should refuse.",
+  wrong_answer: "The answer was wrong or incomplete.",
+  unsupported_claims: "It said things the passages do not support.",
+};
 
 type Props = Pick<PanelProps, "suite" | "target" | "canEdit"> & {
   run: Run;
@@ -49,7 +59,7 @@ export function RunResults({
       assistantId,
       "run",
       run.id,
-      `${run.status}-${run.done}-${run.rerunning}`,
+      `${run.status}-${run.done}-${run.rerunning}-${run.analysing}`,
     ),
     placeholderData: keepPreviousData, // keeps the list up while it is read again
     queryFn: () =>
@@ -84,6 +94,16 @@ export function RunResults({
 
   return (
     <ul className="space-y-3 bg-muted/30 px-6 py-4">
+      {detail.data.advice || results.some((r) => !r.passed) ? (
+        <li>
+          <AdvicePanel
+            {...rerun}
+            advice={detail.data.advice}
+            run={run}
+            onChanged={() => void detail.refetch()}
+          />
+        </li>
+      ) : null}
       {results.map((result) => (
         <li
           key={result.case_id}
@@ -99,6 +119,12 @@ export function RunResults({
             </Badge>
             <span className="min-w-0 wrap-anywhere">{result.question}</span>
           </p>
+          {result.cause && (
+            <p className="text-sm wrap-anywhere">
+              <span className="font-medium">Why: </span>
+              {result.advice ?? CAUSES[result.cause]}
+            </p>
+          )}
           <Answer result={result} />
           <p className="text-xs text-muted-foreground tabular-nums">
             {Object.entries(result.scores)

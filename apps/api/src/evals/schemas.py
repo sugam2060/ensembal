@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from evals.diagnosis import Cause
+
 Suite = Literal["rag", "agent"]
 Expected = Literal["answer", "cannot_answer"]
 
@@ -95,6 +97,24 @@ class NotRun(BaseModel):
     rerun: RerunInfo | None = None
 
 
+class AdviceInfo(BaseModel):
+    """Why the failed cases failed, and the change suggested. Nothing is applied by itself."""
+
+    status: str
+    error: str | None = None
+    summary: str = ""
+    instructions: str | None = None  # None when no change to them is suggested
+    tuning: dict[str, int] = Field(default_factory=dict)  # only the settings to change
+    withheld: bool = False  # new instructions were dropped for holding the test's answers
+    current_instructions: str = ""
+    current_tuning: dict[str, int] = Field(default_factory=dict)
+    stale: bool = False  # the draft changed since
+    cost_nanos: int = 0
+    retry_cases: int = 0
+    retry_nanos: int = 0
+    applied_at: datetime | None = None
+
+
 class ResultInfo(BaseModel):
     case_id: UUID
     question: str
@@ -110,8 +130,10 @@ class ResultInfo(BaseModel):
     latency_ms: int | None
     cost_nanos: int | None
     human_agrees: bool | None
+    cause: Cause | None = None  # why it failed, from plain code
     rerunnable: Rerunnable | None = None
     rerun: RerunInfo | None = None
+    advice: str | None = None  # the model's reason, when the run was analysed
 
 
 class RunInfo(BaseModel):
@@ -131,11 +153,13 @@ class RunInfo(BaseModel):
     estimate_nanos: int
     created_at: datetime
     rerunning: bool = False  # a single case of it is being run again
+    analysing: bool = False  # its failures are being analysed
 
 
 class RunDetail(RunInfo):
     results: list[ResultInfo]
     not_run: list[NotRun] = Field(default_factory=list)
+    advice: AdviceInfo | None = None
 
 
 class Agreement(BaseModel):

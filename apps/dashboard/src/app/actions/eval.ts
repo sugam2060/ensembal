@@ -6,6 +6,7 @@ import { callApi } from "@/lib/api";
 import { apiPath } from "@/lib/api-path";
 import type { Result } from "@/types/api/result";
 import {
+  adviceSchema,
   approvedSchema,
   caseDraftSchema,
   generatedSchema,
@@ -105,6 +106,25 @@ export async function resumeRun(target: Target, runId: string) {
 export async function rerunCase(target: Target, runId: string, caseId: string) {
   const path = `${base(target)}/runs/${id(runId)}/cases/${id(caseId)}/rerun`;
   return callApi("POST", path, rerunSchema);
+}
+
+export async function analyseRun(target: Target, runId: string) {
+  const path = `${base(target)}/runs/${id(runId)}/advice`;
+  return callApi("POST", path, adviceSchema);
+}
+
+export async function applyAdvice(
+  target: Target,
+  runId: string,
+  instructions: string,
+  tuning: Record<string, number>,
+) {
+  const body = {
+    instructions: z.string().max(20000).parse(instructions),
+    tuning: z.record(z.string(), z.number().int()).parse(tuning),
+  };
+  const path = `${base(target)}/runs/${id(runId)}/advice/apply`;
+  return callApi("POST", path, adviceSchema, body);
 }
 
 export async function labelResult(
